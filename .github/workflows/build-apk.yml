@@ -114,7 +114,7 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
-      - name: Analyze Dart code
+      # - name: Analyze Dart code
         #         run: flutter analyze --no-fatal-infos
 
       - name: Build release APK
