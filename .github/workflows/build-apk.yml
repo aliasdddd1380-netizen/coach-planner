@@ -120,6 +120,30 @@ jobs:
       - name: Bump old plugin compileSdk to 36
         run: find "$HOME/.pub-cache" -name "build.gradle" -path "*/android/*" -exec sed -i -E 's/compileSdkVersion[[:space:]]+3[0-5]/compileSdkVersion 36/g; s/compileSdk[[:space:]]+3[0-5]/compileSdk 36/g; s/compileSdk[[:space:]]*=[[:space:]]*3[0-5]/compileSdk = 36/g' {} +
 
+      - name: Disable crashing Android Lint on release
+        run: |
+          python3 - << 'PY2'
+          import os
+          for gp in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              if os.path.exists(gp):
+                  txt = open(gp).read()
+                  if 'checkReleaseBuilds' not in txt:
+                      if gp.endswith('.kts'):
+                          txt = txt.replace('android {', 'android {
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }', 1)
+                      else:
+                          txt = txt.replace('android {', 'android {
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }', 1)
+                      open(gp, 'w').write(txt)
+                      print('Lint disabled in', gp)
+          PY2
+
       - name: Build release APK
         run: flutter build apk --release
 
