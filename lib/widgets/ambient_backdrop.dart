@@ -2,71 +2,84 @@ import 'package:flutter/material.dart';
 
 import '../theme/flowline_theme.dart';
 
-/// پس‌زمینه عمیق ابسیدین با هاله نوری شعاعی متحرک بر اساس حال‌وهوای روز انتخاب‌شده (Flowline Calendar)
+/// Ultra-diffused Flowline obsidian ambient backdrop supporting custom glow (#22) and AMOLED (#21)
 class AmbientBackdrop extends StatelessWidget {
   final DayMood mood;
+  final Color? customGlow;
+  final bool amoled;
   final Widget child;
 
   const AmbientBackdrop({
     super.key,
     required this.mood,
+    this.customGlow,
+    this.amoled = false,
     required this.child,
   });
 
   @override
   Widget build(BuildContext context) {
-    final primary = FlowlinePalette.accentForMood(mood);
+    final primary = customGlow ?? FlowlinePalette.accentForMood(mood);
     final secondary = FlowlinePalette.secondaryGlowForMood(mood);
+    final baseBg = amoled ? FlowlinePalette.amoledBlack : FlowlinePalette.obsidian;
+    final topAlpha = amoled ? 0.09 : 0.13;
+    final bottomAlpha = amoled ? 0.05 : 0.075;
 
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: primary),
-      duration: const Duration(milliseconds: 520),
+      duration: const Duration(milliseconds: 620),
       curve: Curves.easeOutCubic,
       builder: (context, animatedPrimary, _) {
         final glow = animatedPrimary ?? primary;
         return Stack(
           children: [
             Positioned.fill(
-              child: Container(color: FlowlinePalette.obsidian),
-            ),
-            // Top-left ambient radial glow
-            Positioned(
-              top: -120,
-              right: -90,
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 550),
-                curve: Curves.easeOutCubic,
-                width: 340,
-                height: 340,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      glow.withValues(alpha: 0.28),
-                      glow.withValues(alpha: 0.08),
-                      Colors.transparent,
-                    ],
-                    stops: const [0.0, 0.45, 1.0],
+                duration: const Duration(milliseconds: 360),
+                color: baseBg,
+              ),
+            ),
+            // Wide, ultra-diffused top-right ambient glow (never a harsh neon circle)
+            Positioned(
+              top: -210,
+              right: -140,
+              child: IgnorePointer(
+                child: Container(
+                  width: 520,
+                  height: 520,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        glow.withValues(alpha: topAlpha),
+                        glow.withValues(alpha: topAlpha * 0.35),
+                        Colors.transparent,
+                      ],
+                      stops: const [0.0, 0.48, 1.0],
+                    ),
                   ),
                 ),
               ),
             ),
-            // Secondary subtle glow bottom-left
+            // Soft bottom-left counter-glow
             Positioned(
-              bottom: 60,
-              left: -100,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 620),
-                curve: Curves.easeOutCubic,
-                width: 280,
-                height: 280,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      secondary.withValues(alpha: 0.16),
-                      Colors.transparent,
-                    ],
+              bottom: -140,
+              left: -160,
+              child: IgnorePointer(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 700),
+                  curve: Curves.easeOutCubic,
+                  width: 440,
+                  height: 440,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        secondary.withValues(alpha: bottomAlpha),
+                        Colors.transparent,
+                      ],
+                      stops: const [0.0, 1.0],
+                    ),
                   ),
                 ),
               ),

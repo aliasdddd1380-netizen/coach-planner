@@ -6,6 +6,10 @@ import 'package:provider/provider.dart';
 
 import '../state/coach_provider.dart';
 import '../theme/flowline_theme.dart';
+import '../utils/jalali_helpers.dart';
+
+const List<String> kAgeGroups = ['همه سنین', '۲۰ تا ۴۵ سال', '۴۰ تا ۶۰ سال', 'جوانان', 'سالمندان'];
+const List<String> kDifficulties = ['مبتدی', 'متوسط', 'پیشرفته'];
 
 Future<void> showAttachPosterSheet(
   BuildContext context, {
@@ -40,13 +44,18 @@ Future<void> showAttachPosterSheet(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 icon: const Icon(Icons.upload_rounded),
-                label: const Text('آپلود تصویر جدید از گالری'),
+                label: const Text('آپلود تصویر جدید (فشرده‌سازی خودکار)'),
                 onPressed: () async {
                   Navigator.pop(sheetCtx);
                   final picker = ImagePicker();
-                  final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 88);
-                  if (picked == null) return;
-                  if (!context.mounted) return;
+                  // #20 Smart image compression via image_picker built-in resizing
+                  final picked = await picker.pickImage(
+                    source: ImageSource.gallery,
+                    maxWidth: 1600,
+                    maxHeight: 2000,
+                    imageQuality: 80,
+                  );
+                  if (picked == null || !context.mounted) return;
                   await showPosterMetadataDialog(
                     context,
                     sourcePath: picked.path,
@@ -64,12 +73,29 @@ Future<void> showAttachPosterSheet(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 icon: const Icon(Icons.collections_rounded),
-                label: Text('انتخاب از دیتابیس پوسترها (${provider.posters.length})'),
+                label: Text('انتخاب از دیتابیس پوسترها (${JalaliHelpers.toFa(provider.posters.length)})'),
                 onPressed: () {
                   Navigator.pop(sheetCtx);
                   _showPickFromDbSheet(context, sessionId: sessionId, groupId: groupId);
                 },
               ),
+              if (provider.trainingPacks.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: FlowlinePalette.amberGold,
+                    side: BorderSide(color: FlowlinePalette.amberGold.withValues(alpha: 0.4)),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  icon: const Icon(Icons.inventory_2_rounded),
+                  label: Text('افزودن پکیج تمرینی آماده (${JalaliHelpers.toFa(provider.trainingPacks.length)})'),
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    _showPickTrainingPackSheet(context, sessionId: sessionId, groupId: groupId);
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -92,6 +118,8 @@ Future<void> showPosterMetadataDialog(
   String selectedSub = provider.disciplines.isNotEmpty && provider.disciplines.first.substyles.isNotEmpty
       ? provider.disciplines.first.substyles.first
       : '';
+  String selectedAge = kAgeGroups.first;
+  String selectedDiff = kDifficulties[1];
 
   await showDialog<void>(
     context: context,
@@ -136,9 +164,34 @@ Future<void> showPosterMetadataDialog(
                     onChanged: (v) => setState(() => selectedSub = v ?? ''),
                   ),
                   const SizedBox(height: 10),
+                  // #11 Age Group & Difficulty tags
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: selectedAge,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'رده سنی'),
+                          items: kAgeGroups.map((a) => DropdownMenuItem(value: a, child: Text(a, overflow: TextOverflow.ellipsis))).toList(),
+                          onChanged: (v) => setState(() => selectedAge = v ?? kAgeGroups.first),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: selectedDiff,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'سطح'),
+                          items: kDifficulties.map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
+                          onChanged: (v) => setState(() => selectedDiff = v ?? kDifficulties[1]),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: targetCtrl,
-                    decoration: const InputDecoration(labelText: 'گروه هدف (اختیاری)', hintText: 'مثلاً: ۴۰ تا ۶۰ سال / مبتدی'),
+                    decoration: const InputDecoration(labelText: 'یادداشت گروه هدف (اختیاری)'),
                   ),
                   const SizedBox(height: 10),
                   TextField(
@@ -160,6 +213,8 @@ Future<void> showPosterMetadataDialog(
                     disciplineId: selectedDiscId,
                     substyle: selectedSub,
                     targetGroup: targetCtrl.text.trim(),
+                    ageGroup: selectedAge,
+                    difficulty: selectedDiff,
                     tags: tagsCtrl.text.trim(),
                   );
                   if (attachSessionId != null && attachGroupId != null) {
@@ -178,6 +233,47 @@ Future<void> showPosterMetadataDialog(
         },
       );
     },
+  );
+}
+
+void _showPickTrainingPackSheet(
+  BuildContext context, {
+  required String sessionId,
+  required String groupId,
+}) {
+  final provider = context.read<CoachProvider>();
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: const Color(0xFF121728),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (ctx) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text('انتخاب پکیج تمرینی آماده', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          ...provider.trainingPacks.map((pack) => ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x2AF59E0B),
+                  child: Icon(Icons.inventory_2_rounded, color: FlowlinePalette.amberGold, size: 20),
+                ),
+                title: Text(pack.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${JalaliHelpers.toFa(pack.posterIds.length)} پوستر'),
+                onTap: () async {
+                  await provider.attachPostersToGroup(
+                    sessionId: sessionId,
+                    groupId: groupId,
+                    posterIds: pack.posterIds,
+                  );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+              )),
+        ],
+      ),
+    ),
   );
 }
 
@@ -225,7 +321,7 @@ void _showPickFromDbSheet(
                                   );
                                   if (ctx.mounted) Navigator.pop(ctx);
                                 },
-                          child: Text('افزودن (${selectedIds.length})'),
+                          child: Text('افزودن (${JalaliHelpers.toFa(selectedIds.length)})'),
                         ),
                       ],
                     ),

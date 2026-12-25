@@ -17,7 +17,7 @@ class DatabaseScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CoachProvider>();
-    final accent = FlowlinePalette.accentForMood(provider.currentMood);
+    final accent = provider.currentCustomGlowColor;
     final filtered = provider.filteredPosters;
 
     final discMatches = provider.disciplines.where((d) => d.id == provider.filterDisciplineId);
@@ -29,7 +29,12 @@ class DatabaseScreen extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 108),
+        padding: const EdgeInsets.fromLTRB(
+          FlowlinePalette.screenPadH,
+          14,
+          FlowlinePalette.screenPadH,
+          110,
+        ),
         children: [
           Row(
             children: [
@@ -37,49 +42,87 @@ class DatabaseScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('دیتابیس پوسترها', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    const Text(
+                      'پوسترها',
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        color: FlowlinePalette.textPrimary,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
                     Text(
-                      '${JalaliHelpers.toFa(provider.posters.length)} تصویر ذخیره‌شده دائمی (sqflite)',
-                      style: const TextStyle(fontSize: 11.5, color: FlowlinePalette.textSecondary),
+                      '${JalaliHelpers.toFa(provider.activePostersCount)} فعال  •  ${JalaliHelpers.toFa(provider.archivedPostersCount)} آرشیو',
+                      style: const TextStyle(fontSize: 12, color: FlowlinePalette.textMuted),
                     ),
                   ],
                 ),
               ),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
+              IconButton(
+                tooltip: 'آرشیو خودکار (>۹۰ روز)',
+                onPressed: () async {
+                  final n = await provider.autoArchiveOldPosters();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(n > 0 ? '${JalaliHelpers.toFa(n)} پوستر قدیمی آرشیو شد.' : 'پوستر استفاده‌نشده بالای ۹۰ روز یافت نشد.'),
+                      ),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.inventory_2_outlined, size: 20, color: FlowlinePalette.textSecondary),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.white),
                 onPressed: () async {
                   final picker = ImagePicker();
-                  final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 88);
+                  final picked = await picker.pickImage(
+                    source: ImageSource.gallery,
+                    maxWidth: 1600,
+                    maxHeight: 2000,
+                    imageQuality: 80,
+                  );
                   if (picked == null || !context.mounted) return;
                   await showPosterMetadataDialog(context, sourcePath: picked.path);
                 },
-                icon: const Icon(Icons.upload_rounded, size: 18),
-                label: const Text('آپلود', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                icon: const Icon(Icons.upload_rounded, size: 17),
+                label: const Text('آپلود'),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
+          // #35 Active / Archive segmented toggle
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: false, label: Text('فعال (${JalaliHelpers.toFa(provider.activePostersCount)})')),
+                ButtonSegment(value: true, label: Text('آرشیو (${JalaliHelpers.toFa(provider.archivedPostersCount)})')),
+              ],
+              selected: {provider.showArchivedPosters},
+              onSelectionChanged: (s) => provider.setShowArchivedPosters(s.first),
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Search & clean minimal filter bar
           GlassCard(
-            glowColor: accent,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 TextField(
                   decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search_rounded, size: 20),
-                    hintText: 'جستجو در عنوان، گروه هدف یا تگ...',
+                    prefixIcon: Icon(Icons.search_rounded, size: 19, color: FlowlinePalette.textMuted),
+                    hintText: 'جستجو در عنوان، سبک یا تگ...',
+                    isDense: true,
                   ),
                   onChanged: (v) => provider.setDbFilters(search: v),
                 ),
                 const SizedBox(height: 10),
                 SizedBox(
-                  height: 36,
+                  height: 32,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     children: [
@@ -98,46 +141,73 @@ class DatabaseScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 34,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _FilterPill(
-                        label: 'همه سبک‌ها',
-                        active: provider.filterSubstyle == 'all',
-                        accent: FlowlinePalette.cyanIce,
-                        onTap: () => provider.setDbFilters(substyle: 'all'),
-                      ),
-                      ...substyles.map((s) => _FilterPill(
-                            label: s,
-                            active: provider.filterSubstyle == s,
-                            accent: FlowlinePalette.cyanIce,
-                            onTap: () => provider.setDbFilters(substyle: s),
-                          )),
-                    ],
+                if (substyles.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 30,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        _FilterPill(
+                          label: 'همه سبک‌ها',
+                          active: provider.filterSubstyle == 'all',
+                          accent: FlowlinePalette.cyanIce,
+                          onTap: () => provider.setDbFilters(substyle: 'all'),
+                        ),
+                        ...substyles.map((s) => _FilterPill(
+                              label: s,
+                              active: provider.filterSubstyle == s,
+                              accent: FlowlinePalette.cyanIce,
+                              onTap: () => provider.setDbFilters(substyle: s),
+                            )),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+
+          // Training Packs strip
+          if (!provider.showArchivedPosters) ...[
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('پکیج‌های تمرینی', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                ),
+                TextButton.icon(
+                  onPressed: provider.posters.isEmpty ? null : () => _createPackDialog(context, provider),
+                  icon: const Icon(Icons.add_box_outlined, size: 16),
+                  label: const Text('پکیج جدید', style: TextStyle(fontSize: 12)),
+                ),
+              ],
+            ),
+            if (provider.trainingPacks.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: provider.trainingPacks
+                      .map((pack) => InputChip(
+                            label: Text('${pack.name} (${JalaliHelpers.toFa(pack.posterIds.length)})', style: const TextStyle(fontSize: 11.5)),
+                            onDeleted: () => provider.deleteTrainingPack(pack.id),
+                          ))
+                      .toList(),
+                ),
+              ),
+          ],
 
           if (filtered.isEmpty)
             GlassCard(
-              child: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 28),
-                child: Column(
-                  children: [
-                    Icon(Icons.photo_library_outlined, size: 42, color: FlowlinePalette.textMuted),
-                    SizedBox(height: 10),
-                    Text(
-                      'پوستری با این مشخصات یافت نشد.',
-                      style: TextStyle(color: FlowlinePalette.textSecondary, fontSize: 13),
-                    ),
-                  ],
-                ),
+              child: FlowlineEmptyState(
+                icon: provider.showArchivedPosters ? Icons.archive_outlined : Icons.photo_library_outlined,
+                title: provider.showArchivedPosters ? 'آرشیو خالی است' : 'پوستری پیدا نشد',
+                subtitle: provider.showArchivedPosters
+                    ? 'پوسترهای قدیمی (>۹۰ روز) اینجا نگه‌داری می‌شوند'
+                    : 'پوستر جدید آپلود کنید یا فیلترها را تغییر دهید',
+                accent: accent,
               ),
             )
           else
@@ -146,9 +216,9 @@ class DatabaseScreen extends StatelessWidget {
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.68,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.72,
               ),
               itemCount: filtered.length,
               itemBuilder: (ctx, i) {
@@ -156,7 +226,7 @@ class DatabaseScreen extends StatelessWidget {
                 final file = File(p.filePath);
                 return GlassCard(
                   padding: EdgeInsets.zero,
-                  borderRadius: 16,
+                  borderRadius: 18,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -172,7 +242,7 @@ class DatabaseScreen extends StatelessWidget {
                             ),
                           ),
                           child: ClipRRect(
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
                             child: file.existsSync()
                                 ? Image.file(file, fit: BoxFit.cover)
                                 : const Center(child: Icon(Icons.broken_image_rounded, color: FlowlinePalette.textMuted)),
@@ -180,47 +250,63 @@ class DatabaseScreen extends StatelessWidget {
                         ),
                       ),
                       Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+                        child: Row(
                           children: [
-                            Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${provider.disciplineName(p.disciplineId)}${p.substyle.isNotEmpty ? ' • ${p.substyle}' : ''}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 10.5, color: accent),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    p.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                  ),
+                                  Text(
+                                    '${provider.disciplineName(p.disciplineId)} • ${JalaliHelpers.toFa(p.usageCount)}×',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 10.5, color: FlowlinePalette.textMuted),
+                                  ),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton(
-                                    style: OutlinedButton.styleFrom(
-                                      padding: EdgeInsets.zero,
-                                      minimumSize: const Size(0, 30),
-                                      side: const BorderSide(color: FlowlinePalette.borderHairline),
-                                    ),
-                                    onPressed: () async {
-                                      final picker = ImagePicker();
-                                      final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 88);
-                                      if (picked != null) {
-                                        await provider.replacePosterImage(p.id, picked.path);
-                                      }
-                                    },
-                                    child: const Text('تعویض', style: TextStyle(fontSize: 11)),
-                                  ),
+                            PopupMenuButton<String>(
+                              padding: EdgeInsets.zero,
+                              icon: const Icon(Icons.more_vert_rounded, size: 18, color: FlowlinePalette.textSecondary),
+                              color: FlowlinePalette.obsidianSurface,
+                              onSelected: (v) async {
+                                if (v == 'replace') {
+                                  await _replacePosterFlow(context, provider, p.id);
+                                } else if (v == 'archive') {
+                                  await provider.archivePoster(p.id, !p.isArchived);
+                                } else if (v == 'delete') {
+                                  await provider.deletePoster(p);
+                                  if (context.mounted) {
+                                    // #39 Undo SnackBar on poster delete
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('«${p.title}» حذف شد.'),
+                                        action: SnackBarAction(
+                                          label: 'بازگشت',
+                                          textColor: FlowlinePalette.cyanIce,
+                                          onPressed: () => provider.restorePosterObject(p),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                              itemBuilder: (_) => [
+                                const PopupMenuItem(value: 'replace', child: Text('تعویض تصویر')),
+                                PopupMenuItem(
+                                  value: 'archive',
+                                  child: Text(p.isArchived ? 'بازگردانی از آرشیو' : 'انتقال به آرشیو'),
                                 ),
-                                const SizedBox(width: 6),
-                                IconButton(
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: FlowlinePalette.danger.withValues(alpha: 0.14),
-                                    minimumSize: const Size(30, 30),
-                                    padding: EdgeInsets.zero,
-                                  ),
-                                  onPressed: () => provider.deletePoster(p),
-                                  icon: const Icon(Icons.delete_outline_rounded, size: 16, color: FlowlinePalette.danger),
+                                const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Text('حذف', style: TextStyle(color: FlowlinePalette.danger)),
                                 ),
                               ],
                             ),
@@ -233,6 +319,69 @@ class DatabaseScreen extends StatelessWidget {
               },
             ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _replacePosterFlow(BuildContext context, CoachProvider provider, String posterId) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      maxHeight: 2000,
+      imageQuality: 80,
+    );
+    if (picked == null || !context.mounted) return;
+    await provider.replacePosterImage(posterId, picked.path);
+  }
+
+  Future<void> _createPackDialog(BuildContext context, CoachProvider provider) async {
+    final nameCtrl = TextEditingController();
+    final picked = <String>{};
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: const Text('ساخت پکیج تمرینی'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'نام پکیج')),
+                  const SizedBox(height: 10),
+                  ...provider.posters.where((p) => !p.isArchived).map((p) => CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: picked.contains(p.id),
+                        title: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        onChanged: (v) => setState(() {
+                          if (v == true) {
+                            picked.add(p.id);
+                          } else {
+                            picked.remove(p.id);
+                          }
+                        }),
+                      )),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف')),
+            ElevatedButton(
+              onPressed: picked.isEmpty
+                  ? null
+                  : () async {
+                      final name = nameCtrl.text.trim().isEmpty ? 'پکیج تمرینی' : nameCtrl.text.trim();
+                      await provider.saveTrainingPack(name: name, posterIds: picked.toList());
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+              child: const Text('ذخیره'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -255,13 +404,28 @@ class _FilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(left: 6),
-      child: ChoiceChip(
-        label: Text(label, style: TextStyle(fontSize: 11.5, color: active ? Colors.white : FlowlinePalette.textSecondary)),
-        selected: active,
-        selectedColor: accent.withValues(alpha: 0.35),
-        backgroundColor: Colors.white.withValues(alpha: 0.05),
-        side: BorderSide(color: active ? accent : FlowlinePalette.borderHairline),
-        onSelected: (_) => onTap(),
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          decoration: BoxDecoration(
+            color: active ? accent.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.04),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: active ? accent.withValues(alpha: 0.45) : FlowlinePalette.borderSoft,
+              width: 0.8,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+              color: active ? FlowlinePalette.textPrimary : FlowlinePalette.textSecondary,
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ import '../widgets/ambient_backdrop.dart';
 import 'calendar_screen.dart';
 import 'classes_screen.dart';
 import 'database_screen.dart';
+import 'pin_lock_screen.dart';
 import 'settings_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -31,42 +32,60 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CoachProvider>();
+
+    // #38 App PIN Lock Gate
+    if (!provider.isLoading && provider.isLocked) {
+      return PinLockScreen(
+        amoled: provider.amoledMode,
+        onVerify: provider.verifyPin,
+      );
+    }
+
     final mood = provider.currentMood;
-    final accent = FlowlinePalette.accentForMood(mood);
+    final accent = provider.currentCustomGlowColor;
+    final navBg = provider.amoledMode ? const Color(0xE605070B) : const Color(0xCC0C101B);
 
     return AmbientBackdrop(
       mood: mood,
+      customGlow: accent,
+      amoled: provider.amoledMode,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBody: true,
         body: provider.isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? Center(
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: accent,
+                ),
+              )
             : AnimatedSwitcher(
                 duration: const Duration(milliseconds: 240),
+                switchInCurve: Curves.easeOutCubic,
                 child: KeyedSubtree(
                   key: ValueKey(_index),
                   child: _screens[_index],
                 ),
               ),
         bottomNavigationBar: SafeArea(
+          top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(26),
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                 child: Container(
-                  height: 66,
+                  height: 64,
                   decoration: BoxDecoration(
-                    color: const Color(0xC8101423),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                    color: navBg,
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: FlowlinePalette.borderHairline, width: 0.8),
                   ),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
                       _NavItem(
-                        icon: Icons.calendar_month_rounded,
+                        icon: Icons.calendar_today_rounded,
                         label: 'تقویم',
                         active: _index == 0,
                         accent: accent,
@@ -80,7 +99,7 @@ class _HomeShellState extends State<HomeShell> {
                         onTap: () => setState(() => _index = 1),
                       ),
                       _NavItem(
-                        icon: Icons.photo_library_rounded,
+                        icon: Icons.grid_view_rounded,
                         label: 'پوسترها',
                         active: _index == 2,
                         accent: accent,
@@ -125,30 +144,44 @@ class _NavItem extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-              decoration: BoxDecoration(
-                color: active ? accent.withValues(alpha: 0.2) : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Icon(
-                icon,
-                size: 22,
-                color: active ? accent : FlowlinePalette.textMuted,
-              ),
+            Icon(
+              icon,
+              size: 20,
+              color: active ? accent : FlowlinePalette.textMuted,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                 color: active ? FlowlinePalette.textPrimary : FlowlinePalette.textMuted,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 3),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              height: 2.5,
+              width: active ? 18 : 0,
+              decoration: BoxDecoration(
+                color: active ? accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: active
+                    ? [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.7),
+                          blurRadius: 8,
+                        ),
+                      ]
+                    : null,
               ),
             ),
           ],

@@ -10,6 +10,8 @@ class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
+  static const int _timerNotificationId = 999001;
+
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
@@ -90,5 +92,37 @@ class NotificationService {
   Future<void> cancelSessionReminder(String sessionId) async {
     await init();
     await _plugin.cancel(sessionId.hashCode & 0x7fffffff);
+  }
+
+  /// #37 اعلان پایدار وضعیت تایمر تمرین هنگام فعال‌بودن تایمر
+  Future<void> showOngoingTimerNotification(String title, String body) async {
+    await init();
+    try {
+      const details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'coach_timer_status',
+          'وضعیت تایمر تمرین',
+          channelDescription: 'نمایش زمان باقی‌مانده یا سپری‌شده حین تمرین',
+          importance: Importance.low,
+          priority: Priority.low,
+          ongoing: true,
+          onlyAlertOnce: true,
+          showWhen: false,
+        ),
+        iOS: DarwinNotificationDetails(presentSound: false),
+      );
+      await _plugin.show(_timerNotificationId, title, body, details);
+    } catch (_) {
+      // Ignore if notification permission not granted
+    }
+  }
+
+  Future<void> cancelTimerNotification() async {
+    await init();
+    try {
+      await _plugin.cancel(_timerNotificationId);
+    } catch (_) {
+      // Ignore
+    }
   }
 }

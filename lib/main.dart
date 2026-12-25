@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/home_shell.dart';
@@ -10,6 +9,7 @@ import 'theme/flowline_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await NotificationService.instance.init();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -18,38 +18,32 @@ Future<void> main() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
-  await NotificationService.instance.init();
-  runApp(
-    ChangeNotifierProvider(
-      create: (_) => CoachProvider()..loadAll(),
-      child: const CoachAliAsadiApp(),
-    ),
-  );
+  runApp(const AliAsadiCoachApp());
 }
 
-class CoachAliAsadiApp extends StatelessWidget {
-  const CoachAliAsadiApp({super.key});
+class AliAsadiCoachApp extends StatelessWidget {
+  const AliAsadiCoachApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'مربی علی اسدی',
-      debugShowCheckedModeBanner: false,
-      theme: FlowlinePalette.buildTheme(),
-      locale: const Locale('fa', 'IR'),
-      supportedLocales: const [Locale('fa', 'IR')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      builder: (context, child) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
-      home: const HomeShell(),
+    return ChangeNotifierProvider(
+      create: (_) => CoachProvider()..loadAll(),
+      child: Consumer<CoachProvider>(
+        builder: (context, provider, _) {
+          return MaterialApp(
+            title: 'گروفیت کوچ پلنر',
+            debugShowCheckedModeBanner: false,
+            theme: FlowlinePalette.buildTheme(amoled: provider.amoledMode),
+            builder: (context, child) {
+              return Directionality(
+                textDirection: TextDirection.rtl,
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
+            home: const HomeShell(),
+          );
+        },
+      ),
     );
   }
 }
