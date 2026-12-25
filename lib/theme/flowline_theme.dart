@@ -110,7 +110,7 @@ class FlowlinePalette {
         ),
         hintStyle: const TextStyle(color: textMuted, fontSize: 12.5),
       ),
-      dialogTheme: DialogTheme(
+      dialogTheme: DialogThemeData(
         backgroundColor: const Color(0xFF13182A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
