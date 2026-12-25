@@ -110,8 +110,8 @@ class _PosterLightboxState extends State<PosterLightbox> {
     _playCue(heavy: true);
     setState(() => _running = true);
     NotificationService.instance.showOngoingTimerNotification(
-      title: 'تایمر تمرین (${_modeName()})',
-      body: _timerLabel(),
+      'تایمر تمرین (${_modeName()})',
+      _timerLabel(),
     );
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       setState(() {
@@ -145,8 +145,8 @@ class _PosterLightboxState extends State<PosterLightbox> {
       });
       if (_running && _elapsedSec % 5 == 0) {
         NotificationService.instance.showOngoingTimerNotification(
-          title: 'تایمر تمرین (${_modeName()})',
-          body: _timerLabel(),
+          'تایمر تمرین (${_modeName()})',
+          _timerLabel(),
         );
       }
     });

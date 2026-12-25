@@ -88,3 +88,54 @@ class JalaliDatePickerRow extends StatelessWidget {
     );
   }
 }
+
+Future<Jalali?> showJalaliDatePickerSheet({
+  required BuildContext context,
+  required Jalali initial,
+  String title = 'انتخاب تاریخ شمسی',
+}) async {
+  Jalali selected = initial;
+  return showModalBottomSheet<Jalali>(
+    context: context,
+    backgroundColor: const Color(0xFF101423),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 16),
+              JalaliDatePickerRow(
+                value: selected,
+                onChanged: (d) => setState(() => selected = d),
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, selected),
+                child: Text('تأیید (${JalaliHelpers.formatFull(selected)})'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}

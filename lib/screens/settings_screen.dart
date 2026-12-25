@@ -279,13 +279,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   trailing: const Icon(Icons.share_outlined, size: 19, color: FlowlinePalette.textSecondary),
                   onTap: () async {
                     final vm = provider.visibleMonth;
-                    final file = await ReportService.exportMonthlyHtmlReport(
+                    final file = await ReportService.generateMonthlyHtmlReport(
                       year: vm.year,
                       month: vm.month,
                       sessions: provider.sessions,
                       classes: provider.classes,
+                      styleBreakdown: provider.monthlyStyleBreakdown(vm.year, vm.month),
                       prRecords: provider.prRecords,
-                      tuitionRecords: provider.tuitionRecords,
                     );
                     await Share.shareXFiles(
                       [XFile(file.path)],

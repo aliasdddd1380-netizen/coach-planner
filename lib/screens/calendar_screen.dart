@@ -714,8 +714,10 @@ class _SessionCard extends StatelessWidget {
           context,
           MaterialPageRoute(
             builder: (_) => SplitScreenViewer(
-              leftPoster: allPosters[0],
-              rightPoster: allPosters[1],
+              groupAName: coachClass.groups.isNotEmpty ? coachClass.groups[0].name : 'پوستر ۱',
+              groupAPosters: [allPosters[0]],
+              groupBName: coachClass.groups.length > 1 ? coachClass.groups[1].name : 'پوستر ۲',
+              groupBPosters: allPosters.sublist(1),
             ),
           ),
         );
@@ -854,12 +856,10 @@ class _GroupSection extends StatelessWidget {
               IconButton(
                 tooltip: 'اتصال پوستر',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => AttachPosterSheet.show(
+                onPressed: () => showAttachPosterSheet(
                   context,
-                  provider: provider,
                   sessionId: session.id,
                   groupId: group.id,
-                  groupName: group.name,
                 ),
                 icon: Icon(Icons.add_photo_alternate_outlined, size: 18, color: accent),
               ),
@@ -969,12 +969,11 @@ class _GroupSection extends StatelessWidget {
           );
           return;
         }
-        await BroadcastPosterSheet.show(
+        await showBroadcastPosterSheet(
           context,
-          provider: provider,
-          coachClass: coachClass,
-          group: group,
-          availablePosters: posters,
+          classId: coachClass.id,
+          groupId: group.id,
+          posterIds: posters.map((p) => p.id).toList(),
         );
         break;
       case 'note':

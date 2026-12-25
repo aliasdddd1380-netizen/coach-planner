@@ -62,7 +62,7 @@ class _SplitScreenViewerState extends State<SplitScreenViewer> {
     ];
 
     return Scaffold(
-      backgroundColor: FlowlinePalette.obsidianDeep,
+      backgroundColor: FlowlinePalette.obsidian,
       appBar: AppBar(
         backgroundColor: const Color(0xFF0E1322),
         title: const Text('نمای دوتایی گروه‌ها', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
