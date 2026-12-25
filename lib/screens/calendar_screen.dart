@@ -257,7 +257,7 @@ class CalendarScreen extends StatelessWidget {
         builder: (ctx, setState) => AlertDialog(
           title: const Text('افزودن کلاس به این روز', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           content: DropdownButtonFormField<String>(
-            value: selectedId,
+            initialValue: selectedId,
             isExpanded: true,
             items: provider.classes
                 .map((c) => DropdownMenuItem(

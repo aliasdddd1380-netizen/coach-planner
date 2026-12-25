@@ -27,7 +27,8 @@ class JalaliDatePickerRow extends StatelessWidget {
         Expanded(
           flex: 2,
           child: DropdownButtonFormField<int>(
-            value: value.month,
+            key: ValueKey('m-${value.year}-${value.month}'),
+            initialValue: value.month,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'ماه'),
             items: List.generate(12, (i) {
@@ -46,7 +47,8 @@ class JalaliDatePickerRow extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: DropdownButtonFormField<int>(
-            value: dayVal,
+            key: ValueKey('d-${value.year}-${value.month}-$dayVal'),
+            initialValue: dayVal,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'روز'),
             items: List.generate(maxDays, (i) {
@@ -65,7 +67,8 @@ class JalaliDatePickerRow extends StatelessWidget {
         Expanded(
           flex: 1,
           child: DropdownButtonFormField<int>(
-            value: value.year,
+            key: ValueKey('y-${value.year}'),
+            initialValue: value.year,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'سال'),
             items: years.map((y) {

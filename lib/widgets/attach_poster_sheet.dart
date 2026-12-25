@@ -98,7 +98,8 @@ Future<void> showPosterMetadataDialog(
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setState) {
-          final disc = provider.disciplines.where((d) => d.id == selectedDiscId).firstOrNull;
+          final discMatches = provider.disciplines.where((d) => d.id == selectedDiscId);
+          final disc = discMatches.isNotEmpty ? discMatches.first : null;
           final subs = disc?.substyles ?? const <String>[];
           return AlertDialog(
             title: const Text('مشخصات پوستر تمرینی', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
@@ -112,7 +113,7 @@ Future<void> showPosterMetadataDialog(
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: selectedDiscId.isEmpty ? null : selectedDiscId,
+                    initialValue: selectedDiscId.isEmpty ? null : selectedDiscId,
                     decoration: const InputDecoration(labelText: 'رشته ورزشی'),
                     items: provider.disciplines
                         .map((d) => DropdownMenuItem(value: d.id, child: Text(d.name)))
@@ -128,7 +129,8 @@ Future<void> showPosterMetadataDialog(
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: subs.contains(selectedSub) ? selectedSub : (subs.isNotEmpty ? subs.first : null),
+                    key: ValueKey(selectedDiscId),
+                    initialValue: subs.contains(selectedSub) ? selectedSub : (subs.isNotEmpty ? subs.first : null),
                     decoration: const InputDecoration(labelText: 'سبک تمرینی'),
                     items: subs.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
                     onChanged: (v) => setState(() => selectedSub = v ?? ''),

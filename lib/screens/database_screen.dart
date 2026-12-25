@@ -20,7 +20,8 @@ class DatabaseScreen extends StatelessWidget {
     final accent = FlowlinePalette.accentForMood(provider.currentMood);
     final filtered = provider.filteredPosters;
 
-    final selectedDisc = provider.disciplines.where((d) => d.id == provider.filterDisciplineId).firstOrNull;
+    final discMatches = provider.disciplines.where((d) => d.id == provider.filterDisciplineId);
+    final selectedDisc = discMatches.isNotEmpty ? discMatches.first : null;
     final substyles = selectedDisc != null
         ? selectedDisc.substyles
         : provider.disciplines.expand((d) => d.substyles).toSet().toList();

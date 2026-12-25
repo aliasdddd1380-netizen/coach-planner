@@ -153,7 +153,8 @@ class _ClassesScreenState extends State<ClassesScreen> {
                 const Text('زمان‌بندی بازه‌ای (زوج / فرد / ترکیبی)', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: _selectedClassId,
+                  key: ValueKey(_selectedClassId),
+                  initialValue: _selectedClassId,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'انتخاب کلاس'),
                   items: provider.classes
@@ -307,7 +308,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<int>(
-                  value: leadMin,
+                  initialValue: leadMin,
                   decoration: const InputDecoration(labelText: 'یادآور قبل از کلاس'),
                   items: const [0, 15, 30, 60, 120]
                       .map((m) => DropdownMenuItem(
