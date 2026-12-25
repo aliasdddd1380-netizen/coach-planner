@@ -117,6 +117,9 @@ jobs:
       # - name: Analyze Dart code
         #         run: flutter analyze --no-fatal-infos
 
+      - name: Bump old plugin compileSdk to 36
+        run: find "$HOME/.pub-cache" -name "build.gradle" -path "*/android/*" -exec sed -i -E 's/compileSdkVersion[[:space:]]+3[0-5]/compileSdkVersion 36/g; s/compileSdk[[:space:]]+3[0-5]/compileSdk 36/g; s/compileSdk[[:space:]]*=[[:space:]]*3[0-5]/compileSdk = 36/g' {} +
+
       - name: Build release APK
         run: flutter build apk --release
 
