@@ -13,6 +13,29 @@ jobs:
         with:
           channel: stable
       - run: flutter create . --org com.aliasadi --project-name coach_planner
+      - name: Enable core library desugaring
+        run: |
+          python3 - << 'PY'
+          import os, re
+          if os.path.exists('android/app/build.gradle.kts'):
+              p = 'android/app/build.gradle.kts'
+              s = open(p).read()
+              if 'isCoreLibraryDesugaringEnabled' not in s:
+                  s = re.sub(r'(compileOptions\s*\{)', r'\1\n        isCoreLibraryDesugaringEnabled = true', s, count=1)
+              if 'desugar_jdk_libs' not in s:
+                  s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              open(p, 'w').write(s)
+              print("Patched build.gradle.kts")
+          elif os.path.exists('android/app/build.gradle'):
+              p = 'android/app/build.gradle'
+              s = open(p).read()
+              if 'coreLibraryDesugaringEnabled' not in s:
+                  s = re.sub(r'(compileOptions\s*\{)', r'\1\n        coreLibraryDesugaringEnabled true', s, count=1)
+              if 'desugar_jdk_libs' not in s:
+                  s += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
+              open(p, 'w').write(s)
+              print("Patched build.gradle")
+          PY
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
