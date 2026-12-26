@@ -58,12 +58,12 @@ class GlassCard extends StatelessWidget {
                   ? FlowlinePalette.glassFillStrong
                   : FlowlinePalette.glassFill,
               borderRadius: BorderRadius.circular(borderRadius),
-              border: Border.all(color: borderColor, width: 0.8),
+              border: Border.all(color: borderColor, width: 1.0),
               gradient: LinearGradient(
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
                 colors: [
-                  Colors.white.withValues(alpha: strong ? 0.065 : 0.045),
+                  Colors.white.withValues(alpha: strong ? 0.055 : 0.032),
                   Colors.white.withValues(alpha: 0.012),
                 ],
               ),

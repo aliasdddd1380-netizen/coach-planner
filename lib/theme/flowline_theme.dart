@@ -17,10 +17,10 @@ class FlowlinePalette {
   static const Color sheetSurfaceAmoled = Color(0xF5080A10);
 
   // Layered translucent glass (subtle, restrained)
-  static const Color glassFill = Color(0xC7121826);       // obsidian glass surface
-  static const Color glassFillStrong = Color(0xE0181F31); // elevated glass surface
+  static const Color glassFill = Color(0xCC121826);       // obsidian glass surface (matches web)
+  static const Color glassFillStrong = Color(0xEB181F31); // elevated glass surface (matches web)
   static const Color glassFillSubtle = Color(0x07FFFFFF); // ~2.7% white
-  static const Color borderHairline = Color(0x14FFFFFF);  // 8% crisp hairline
+  static const Color borderHairline = Color(0x1AFFFFFF);  // 10% crisp hairline (matches web border-white/10)
   static const Color borderSoft = Color(0x10FFFFFF);      // ~6% white
 
   // ---- Refined Typography Colors ----
@@ -43,12 +43,12 @@ class FlowlinePalette {
   static const Color danger = rose;
 
   // ---- Spacing & Radii Rhythm (4/8px system) ----
-  static const double screenPadH = 18.0;
-  static const double cardGap = 14.0;
-  static const double cardPad = 18.0;
-  static const double cardRadius = 22.0;
-  static const double controlRadius = 15.0;
-  static const double sheetTopRadius = 28.0;
+  static const double screenPadH = 16.0;
+  static const double cardGap = 12.0;
+  static const double cardPad = 16.0;
+  static const double cardRadius = 16.0;
+  static const double controlRadius = 12.0;
+  static const double sheetTopRadius = 24.0;
 
   /// #22 Custom ambient glow palette selectable per class/group
   static const Map<String, ({String label, Color color})> glowOptions = {

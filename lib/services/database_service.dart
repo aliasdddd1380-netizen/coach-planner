@@ -15,6 +15,20 @@ import '../models/tuition_record.dart';
 import '../models/week_template.dart';
 import '../models/workout_poster.dart';
 
+class LocalBackupInfo {
+  final String name;
+  final String path;
+  final int sizeBytes;
+  final DateTime modifiedAt;
+
+  const LocalBackupInfo({
+    required this.name,
+    required this.path,
+    required this.sizeBytes,
+    required this.modifiedAt,
+  });
+}
+
 class DatabaseService {
   DatabaseService._();
   static final DatabaseService instance = DatabaseService._();
@@ -590,11 +604,71 @@ class DatabaseService {
       'changeLogs': changeLogs.map((l) => l.toJson()).toList(),
     };
 
-    final tmpDir = await getTemporaryDirectory();
-    final file = File(p.join(tmpDir.path, 'ali_asadi_backup_v3.json'));
-    await file.writeAsString(jsonEncode(payload));
-    await setMeta('last_backup_at', DateTime.now().toIso8601String());
-    return file;
+    final now = DateTime.now();
+    final stamp =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}_'
+        '${now.hour.toString().padLeft(2, '0')}-${now.minute.toString().padLeft(2, '0')}-${now.second.toString().padLeft(2, '0')}';
+    final fileName = 'growfit_backup_$stamp.json';
+    final encoded = jsonEncode(payload);
+
+    final backupsDir = await _backupsDir;
+    final snapshotFile = File(p.join(backupsDir.path, fileName));
+    await snapshotFile.writeAsString(encoded);
+    await setMeta('last_backup_at', now.toIso8601String());
+    return snapshotFile;
+  }
+
+  Future<Directory> get _backupsDir async {
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory(p.join(docs.path, 'backups'));
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  Future<List<LocalBackupInfo>> listLocalBackups() async {
+    final dir = await _backupsDir;
+    final entities = await dir.list().toList();
+    final items = <LocalBackupInfo>[];
+    for (final e in entities) {
+      if (e is File && e.path.toLowerCase().endsWith('.json')) {
+        final stat = await e.stat();
+        items.add(
+          LocalBackupInfo(
+            name: p.basename(e.path),
+            path: e.path,
+            sizeBytes: stat.size,
+            modifiedAt: stat.modified,
+          ),
+        );
+      }
+    }
+    items.sort((a, b) => b.modifiedAt.compareTo(a.modifiedAt));
+    return items;
+  }
+
+  Future<String> readLocalBackupJson(String filePath) async {
+    final dir = await _backupsDir;
+    final normalizedDir = p.normalize(dir.path);
+    final normalizedFile = p.normalize(filePath);
+    if (!p.isWithin(normalizedDir, normalizedFile)) {
+      throw const FormatException('مسیر فایل بکاپ نامعتبر است.');
+    }
+    return File(normalizedFile).readAsString();
+  }
+
+  Future<void> deleteLocalBackup(String filePath) async {
+    final dir = await _backupsDir;
+    final normalizedDir = p.normalize(dir.path);
+    final normalizedFile = p.normalize(filePath);
+    if (!p.isWithin(normalizedDir, normalizedFile)) {
+      throw const FormatException('مسیر فایل بکاپ نامعتبر است.');
+    }
+    final f = File(normalizedFile);
+    if (await f.exists()) {
+      await f.delete();
+    }
   }
 
   Future<void> importBackupJson(String rawJson) async {

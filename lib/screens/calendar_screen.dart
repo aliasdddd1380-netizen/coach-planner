@@ -46,9 +46,9 @@ class CalendarScreen extends StatelessWidget {
       child: ListView(
         padding: EdgeInsets.fromLTRB(
           FlowlinePalette.screenPadH,
-          provider.oneHandMode ? 96 : 14,
+          provider.oneHandMode ? 52 : 12,
           FlowlinePalette.screenPadH,
-          110,
+          28,
         ),
         children: [
           // Clean, restrained header

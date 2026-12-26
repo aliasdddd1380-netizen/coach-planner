@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shamsi_date/shamsi_date.dart';
 
+import '../services/database_service.dart';
 import '../services/notification_service.dart';
 import '../services/report_service.dart';
 import '../state/coach_provider.dart';
@@ -42,21 +43,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
           FlowlinePalette.screenPadH,
-          14,
+          12,
           FlowlinePalette.screenPadH,
-          110,
+          28,
         ),
         children: [
-          const Text(
-            'تنظیمات',
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.w800,
-              color: FlowlinePalette.textPrimary,
-              letterSpacing: -0.3,
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'تنظیمات و پشتیبان‌گیری',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: FlowlinePalette.textPrimary,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: accent.withValues(alpha: 0.35), width: 0.8),
+                ),
+                child: Text(
+                  'نسخه ۳.۱',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: accent),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // v3.1 Quick Overview Card
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                _MiniStat(label: 'کلاس', value: JalaliHelpers.toFa(provider.classes.length), accent: accent),
+                _MiniStat(label: 'جلسه', value: JalaliHelpers.toFa(provider.sessions.length), accent: FlowlinePalette.cyanIce),
+                _MiniStat(label: 'پوستر', value: JalaliHelpers.toFa(provider.posters.length), accent: FlowlinePalette.emerald),
+                _MiniStat(label: 'بکاپ', value: JalaliHelpers.toFa(provider.localBackups.length), accent: FlowlinePalette.amberGold),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: FlowlinePalette.cardGap),
+          // Upgraded v3.1 Backup & Restore Card (placed prominently at top)
+          _buildBackupCard(context, provider, accent),
+          const SizedBox(height: FlowlinePalette.cardGap),
 
           // #20 Weekly Backup Reminder Banner
           if (provider.isBackupOverdue) ...[
@@ -394,63 +429,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-          const SizedBox(height: FlowlinePalette.cardGap),
 
-          // Backup & Restore JSON
-          GlassCard(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('پشتیبان‌گیری و بازیابی', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 4),
-                Text(
-                  provider.lastBackupAt == null
-                      ? 'خروجی کامل JSON شامل تمام داده‌ها و تصاویر تمرینی'
-                      : 'آخرین بکاپ: ${JalaliHelpers.toFa(provider.daysSinceLastBackup)} روز پیش',
-                  style: const TextStyle(fontSize: 11.5, color: FlowlinePalette.textMuted),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.white),
-                        onPressed: () async {
-                          final file = await provider.exportBackup();
-                          await Share.shareXFiles([XFile(file.path)], text: 'بکاپ v3 اپلیکیشن مربی علی اسدی');
-                        },
-                        icon: const Icon(Icons.share_rounded, size: 17),
-                        label: const Text('خروجی JSON'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final res = await FilePicker.platform.pickFiles(
-                            type: FileType.custom,
-                            allowedExtensions: ['json'],
-                          );
-                          final path = res?.files.single.path;
-                          if (path == null) return;
-                          final raw = await File(path).readAsString();
-                          await provider.importBackup(raw);
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('اطلاعات با موفقیت بازیابی شدند.')),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.restore_rounded, size: 17),
-                        label: const Text('بازیابی'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
@@ -641,6 +620,359 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (ctx.mounted) Navigator.pop(ctx);
             },
             child: const Text('افزودن'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatDateTimeFa(DateTime dt) {
+    final j = Jalali.fromDateTime(dt);
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    return '${JalaliHelpers.toFa(j.year)}/${JalaliHelpers.toFa(j.month.toString().padLeft(2, '0'))}/${JalaliHelpers.toFa(j.day.toString().padLeft(2, '0'))} • ${JalaliHelpers.toFa(hh)}:${JalaliHelpers.toFa(mm)}';
+  }
+
+  String _formatSizeFa(int bytes) {
+    if (bytes < 1024) return '${JalaliHelpers.toFa(bytes)} B';
+    if (bytes < 1024 * 1024) {
+      return '${JalaliHelpers.toFa((bytes / 1024).toStringAsFixed(1))} KB';
+    }
+    return '${JalaliHelpers.toFa((bytes / (1024 * 1024)).toStringAsFixed(2))} MB';
+  }
+
+  Future<bool> _confirmRestoreDialog(BuildContext context, String label) async {
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأیید بازیابی اطلاعات'),
+        content: Text('آیا می‌خواهید اطلاعات فعلی با نسخه «$label» جایگزین شود؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: FlowlinePalette.amberGold, foregroundColor: Colors.black),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('بازیابی'),
+          ),
+        ],
+      ),
+    );
+    return res ?? false;
+  }
+
+  Future<void> _saveBackupToPhone(BuildContext context, CoachProvider provider) async {
+    try {
+      final file = await provider.exportBackup();
+      final bytes = await file.readAsBytes();
+      final fileName = file.uri.pathSegments.last;
+      final savedPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'انتخاب محل ذخیره بکاپ JSON',
+        fileName: fileName,
+        type: FileType.any,
+        bytes: bytes,
+      );
+      if (!context.mounted) return;
+      if (savedPath != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('بکاپ روی گوشی ذخیره شد: $fileName')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('نسخه داخلی ذخیره شد (ذخیره روی حافظه لغو شد).')),
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا در ذخیره بکاپ: $e')),
+      );
+    }
+  }
+
+  Future<void> _createInternalBackup(BuildContext context, CoachProvider provider) async {
+    try {
+      final file = await provider.exportBackup();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('بکاپ تاریخ‌دار ذخیره شد: ${file.uri.pathSegments.last}')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا در ساخت بکاپ: $e')),
+      );
+    }
+  }
+
+  Future<void> _shareLatestBackup(BuildContext context, CoachProvider provider) async {
+    try {
+      final file = await provider.exportBackup();
+      await Share.shareXFiles([XFile(file.path)], text: 'بکاپ تاریخ‌دار گروفیت کوچ پلنر (v3.1)');
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا در اشتراک‌گذاری بکاپ: $e')),
+      );
+    }
+  }
+
+  Future<void> _restoreFromFile(BuildContext context, CoachProvider provider) async {
+    try {
+      final res = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (res == null || res.files.isEmpty) return;
+      final file = res.files.first;
+      final path = file.path;
+      if (path == null) return;
+      if (!context.mounted) return;
+      final ok = await _confirmRestoreDialog(context, file.name);
+      if (!ok) return;
+      final raw = await File(path).readAsString();
+      await provider.importBackup(raw);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اطلاعات با موفقیت از فایل بازیابی شدند.')),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا در بازیابی بکاپ: $e')),
+      );
+    }
+  }
+
+  Widget _buildBackupCard(BuildContext context, CoachProvider provider, Color accent) {
+    final busy = provider.isBackupBusy;
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      glowColor: accent,
+      strong: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.backup_rounded, color: accent, size: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'پشتیبان‌گیری و بازیابی (تاریخ‌دار)',
+                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: FlowlinePalette.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      provider.lastBackupAt == null
+                          ? 'هنوز بکاپی ذخیره نشده است'
+                          : 'آخرین بکاپ: ${_formatDateTimeFa(provider.lastBackupAt!)}',
+                      style: const TextStyle(fontSize: 11.5, color: FlowlinePalette.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              if (busy)
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: accent),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(44),
+              ),
+              onPressed: busy ? null : () => _saveBackupToPhone(context, provider),
+              icon: const Icon(Icons.save_alt_rounded, size: 18),
+              label: const Text('ذخیره بکاپ JSON روی گوشی'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : () => _createInternalBackup(context, provider),
+                  icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+                  label: const Text('ذخیره داخلی', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : () => _shareLatestBackup(context, provider),
+                  icon: const Icon(Icons.share_rounded, size: 16),
+                  label: const Text('اشتراک‌گذاری', style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : () => _restoreFromFile(context, provider),
+              icon: const Icon(Icons.restore_rounded, size: 17),
+              label: const Text('بازیابی از فایل JSON', style: TextStyle(fontSize: 12.5)),
+            ),
+          ),
+          if (provider.localBackups.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Divider(),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Text(
+                  'بکاپ‌های تاریخ‌دار ذخیره‌شده',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: FlowlinePalette.textPrimary),
+                ),
+                const Spacer(),
+                Text(
+                  '${JalaliHelpers.toFa(provider.localBackups.length)} نسخه',
+                  style: const TextStyle(fontSize: 11, color: FlowlinePalette.textMuted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final LocalBackupInfo item in provider.localBackups.take(8))
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: FlowlinePalette.borderSoft, width: 0.8),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.description_outlined, size: 16, color: accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _formatDateTimeFa(item.modifiedAt),
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: FlowlinePalette.textPrimary),
+                          ),
+                          Text(
+                            '${_formatSizeFa(item.sizeBytes)} • ${item.name}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 10, color: FlowlinePalette.textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'اشتراک‌گذاری',
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              try {
+                                await Share.shareXFiles([XFile(item.path)], text: item.name);
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('خطا در اشتراک‌گذاری: $e')),
+                                  );
+                                }
+                              }
+                            },
+                      icon: const Icon(Icons.share_outlined, size: 17, color: FlowlinePalette.textSecondary),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'بازیابی',
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              final ok = await _confirmRestoreDialog(context, _formatDateTimeFa(item.modifiedAt));
+                              if (!ok) return;
+                              try {
+                                await provider.restoreFromLocalBackup(item);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('نسخه پشتیبان با موفقیت بازیابی شد.')),
+                                  );
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('خطا در بازیابی: $e')),
+                                  );
+                                }
+                              }
+                            },
+                      icon: Icon(Icons.restore_rounded, size: 18, color: accent),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'حذف',
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              await provider.deleteLocalBackup(item);
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('بکاپ حذف شد.')),
+                                );
+                              }
+                            },
+                      icon: const Icon(Icons.delete_outline_rounded, size: 17, color: FlowlinePalette.danger),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color accent;
+
+  const _MiniStat({
+    required this.label,
+    required this.value,
+    required this.accent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: accent),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: FlowlinePalette.textSecondary),
           ),
         ],
       ),

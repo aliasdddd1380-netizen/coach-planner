@@ -31,9 +31,9 @@ class DatabaseScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(
           FlowlinePalette.screenPadH,
-          14,
+          12,
           FlowlinePalette.screenPadH,
-          110,
+          28,
         ),
         children: [
           Row(

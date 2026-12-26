@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../state/coach_provider.dart';
 import '../theme/flowline_theme.dart';
 import '../widgets/ambient_backdrop.dart';
+import '../widgets/global_search_sheet.dart';
 import 'calendar_screen.dart';
 import 'classes_screen.dart';
 import 'database_screen.dart';
@@ -62,7 +63,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
     final mood = provider.currentMood;
     final accent = provider.currentCustomGlowColor;
-    final navBg = provider.amoledMode ? const Color(0xF0000000) : const Color(0xE0121826);
+    final headerBg = provider.amoledMode
+        ? const Color(0xEB0A0C10)
+        : const Color(0xCC121826);
+    final navBg = provider.amoledMode
+        ? const Color(0xF50A0C10)
+        : const Color(0xEB181F31);
 
     return AmbientBackdrop(
       mood: mood,
@@ -70,37 +76,129 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       amoled: provider.amoledMode,
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        extendBody: true,
-        body: provider.isLoading
-            ? Center(
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.2,
-                  color: accent,
-                ),
-              )
-            : AnimatedSwitcher(
-                duration: const Duration(milliseconds: 240),
-                switchInCurve: Curves.easeOutCubic,
-                child: KeyedSubtree(
-                  key: ValueKey(_index),
-                  child: _screens[_index],
+        body: Column(
+          children: [
+            // Sticky Obsidian Glass Header matching the Web/iPad PWA
+            ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: headerBg,
+                    border: const Border(
+                      bottom: BorderSide(color: FlowlinePalette.borderHairline, width: 1.0),
+                    ),
+                  ),
+                  child: SafeArea(
+                    bottom: false,
+                    child: SizedBox(
+                      height: 60,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            GestureDetector(
+                              onTap: () => setState(() => _index = 0),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    'گروفیت کوچ پلنر',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      color: FlowlinePalette.textPrimary,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: accent.withValues(alpha: 0.35),
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'v3.1',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: accent,
+                                        height: 1.2,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Spacer(),
+                            _HeaderIconBtn(
+                              icon: Icons.search_rounded,
+                              tooltip: 'جستجوی سراسری',
+                              onTap: () => GlobalSearchSheet.show(context, provider),
+                            ),
+                            if (provider.hasPin) ...[
+                              const SizedBox(width: 8),
+                              _HeaderIconBtn(
+                                icon: Icons.lock_outline_rounded,
+                                tooltip: 'قفل برنامه',
+                                onTap: provider.lockApp,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(26),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                child: Container(
+            ),
+
+            // Active Tab Content (remove top SafeArea padding since Header handles it)
+            Expanded(
+              child: provider.isLoading
+                  ? Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: accent,
+                      ),
+                    )
+                  : MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutCubic,
+                        child: KeyedSubtree(
+                          key: ValueKey(_index),
+                          child: _screens[_index],
+                        ),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+
+        // Full-width elevated Bottom Navigation matching Web/iPad PWA
+        bottomNavigationBar: ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            child: Container(
+              decoration: BoxDecoration(
+                color: navBg,
+                border: const Border(
+                  top: BorderSide(color: FlowlinePalette.borderHairline, width: 1.0),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
                   height: 64,
-                  decoration: BoxDecoration(
-                    color: navBg,
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: FlowlinePalette.borderHairline, width: 0.8),
-                  ),
                   child: Row(
                     children: [
                       _NavItem(
@@ -143,6 +241,38 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 }
 
+class _HeaderIconBtn extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _HeaderIconBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(11),
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(icon, size: 19, color: FlowlinePalette.textPrimary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NavItem extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -163,44 +293,35 @@ class _NavItem extends StatelessWidget {
     return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              height: 2.5,
+              width: active ? 28 : 0,
+              margin: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                color: active ? accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
             Icon(
               icon,
               size: 20,
-              color: active ? accent : FlowlinePalette.textMuted,
+              color: active ? accent : FlowlinePalette.textSecondary,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: active ? FlowlinePalette.textPrimary : FlowlinePalette.textMuted,
+                color: active ? FlowlinePalette.textPrimary : FlowlinePalette.textSecondary,
                 height: 1.2,
-              ),
-            ),
-            const SizedBox(height: 3),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              height: 2.5,
-              width: active ? 18 : 0,
-              decoration: BoxDecoration(
-                color: active ? accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(999),
-                boxShadow: active
-                    ? [
-                        BoxShadow(
-                          color: accent.withValues(alpha: 0.7),
-                          blurRadius: 8,
-                        ),
-                      ]
-                    : null,
               ),
             ),
           ],

@@ -56,6 +56,8 @@ class CoachProvider extends ChangeNotifier {
   List<ProgramChangeLog> changeLogs = [];
   Map<String, String> customHolidays = {};
   DateTime? lastBackupAt;
+  List<LocalBackupInfo> localBackups = [];
+  bool isBackupBusy = false;
 
   // v3.0 UI & Security Preferences
   bool amoledMode = false; // #21
@@ -115,6 +117,7 @@ class CoachProvider extends ChangeNotifier {
     customHolidays = await _db.loadCustomHolidays();
     final backupRaw = await _db.getMeta('last_backup_at');
     lastBackupAt = backupRaw != null ? DateTime.tryParse(backupRaw) : null;
+    localBackups = await _db.listLocalBackups();
     amoledMode = (await _db.getMeta('amoled_mode')) == '1';
     weekStripMode = (await _db.getMeta('week_strip_mode')) == '1';
     oneHandMode = (await _db.getMeta('one_hand_mode')) == '1';
@@ -1272,28 +1275,66 @@ class CoachProvider extends ChangeNotifier {
 
   // ---- Backup & Restore ----
   Future<File> exportBackup() async {
-    final file = await _db.exportBackupJsonFile(
-      disciplines: disciplines,
-      classes: classes,
-      sessions: sessions,
-      customHolidays: customHolidays,
-      posters: posters,
-      trainingPacks: trainingPacks,
-      weekTemplates: weekTemplates,
-      prRecords: prRecords,
-      tuitionRecords: tuitionRecords,
-      memberProfiles: memberProfiles,
-      equipmentInventory: equipmentInventory,
-      changeLogs: changeLogs,
-    );
-    lastBackupAt = DateTime.now();
+    isBackupBusy = true;
     notifyListeners();
-    return file;
+    try {
+      final file = await _db.exportBackupJsonFile(
+        disciplines: disciplines,
+        classes: classes,
+        sessions: sessions,
+        customHolidays: customHolidays,
+        posters: posters,
+        trainingPacks: trainingPacks,
+        weekTemplates: weekTemplates,
+        prRecords: prRecords,
+        tuitionRecords: tuitionRecords,
+        memberProfiles: memberProfiles,
+        equipmentInventory: equipmentInventory,
+        changeLogs: changeLogs,
+      );
+      lastBackupAt = DateTime.now();
+      localBackups = await _db.listLocalBackups();
+      return file;
+    } finally {
+      isBackupBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshLocalBackups() async {
+    localBackups = await _db.listLocalBackups();
+    notifyListeners();
+  }
+
+  Future<void> restoreFromLocalBackup(LocalBackupInfo info) async {
+    isBackupBusy = true;
+    notifyListeners();
+    try {
+      final rawJson = await _db.readLocalBackupJson(info.path);
+      await _db.importBackupJson(rawJson);
+      await loadAll();
+    } finally {
+      isBackupBusy = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> deleteLocalBackup(LocalBackupInfo info) async {
+    await _db.deleteLocalBackup(info.path);
+    localBackups = await _db.listLocalBackups();
+    notifyListeners();
   }
 
   Future<void> importBackup(String rawJson) async {
-    await _db.importBackupJson(rawJson);
-    await loadAll();
+    isBackupBusy = true;
+    notifyListeners();
+    try {
+      await _db.importBackupJson(rawJson);
+      await loadAll();
+    } finally {
+      isBackupBusy = false;
+      notifyListeners();
+    }
   }
 
   // ---- #42 Auto Deload Week Reminder ----
