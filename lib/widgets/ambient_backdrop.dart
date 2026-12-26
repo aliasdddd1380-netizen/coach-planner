@@ -22,8 +22,8 @@ class AmbientBackdrop extends StatelessWidget {
     final primary = customGlow ?? FlowlinePalette.accentForMood(mood);
     final secondary = FlowlinePalette.secondaryGlowForMood(mood);
     final baseBg = amoled ? FlowlinePalette.amoledBlack : FlowlinePalette.obsidian;
-    final topAlpha = amoled ? 0.09 : 0.13;
-    final bottomAlpha = amoled ? 0.05 : 0.075;
+    final topAlpha = amoled ? 0.06 : 0.09;
+    final bottomAlpha = amoled ? 0.03 : 0.05;
 
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: primary),

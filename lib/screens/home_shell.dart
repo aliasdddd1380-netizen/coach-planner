@@ -19,7 +19,26 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      context.read<CoachProvider>().lockApp();
+    }
+  }
+
   int _index = 0;
 
   static const _screens = [
@@ -43,7 +62,7 @@ class _HomeShellState extends State<HomeShell> {
 
     final mood = provider.currentMood;
     final accent = provider.currentCustomGlowColor;
-    final navBg = provider.amoledMode ? const Color(0xE605070B) : const Color(0xCC0C101B);
+    final navBg = provider.amoledMode ? const Color(0xF0000000) : const Color(0xE0121826);
 
     return AmbientBackdrop(
       mood: mood,

@@ -65,7 +65,9 @@ class WeekTemplate {
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
     final daysMap = <int, List<WeekTemplateEntry>>{};
     decoded.forEach((k, v) {
-      daysMap[int.parse(k)] = (v as List)
+      final day = int.tryParse(k);
+      if (day == null) return;
+      daysMap[day] = (v as List)
           .map((e) => WeekTemplateEntry.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
     });
@@ -80,7 +82,9 @@ class WeekTemplate {
     final decoded = (json['days'] as Map?) ?? {};
     final daysMap = <int, List<WeekTemplateEntry>>{};
     decoded.forEach((k, v) {
-      daysMap[int.parse(k.toString())] = (v as List)
+      final day = int.tryParse(k.toString());
+      if (day == null) return;
+      daysMap[day] = (v as List)
           .map((e) => WeekTemplateEntry.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
     });

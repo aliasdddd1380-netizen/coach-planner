@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -33,6 +34,13 @@ class AliAsadiCoachApp extends StatelessWidget {
           return MaterialApp(
             title: 'گروفیت کوچ پلنر',
             debugShowCheckedModeBanner: false,
+            locale: const Locale('fa', 'IR'),
+            supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
             theme: FlowlinePalette.buildTheme(amoled: provider.amoledMode),
             builder: (context, child) {
               return Directionality(

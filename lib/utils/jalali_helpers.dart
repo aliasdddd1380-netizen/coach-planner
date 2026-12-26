@@ -118,8 +118,19 @@ class JalaliHelpers {
   }
 
   static Jalali parseKey(String key) {
-    final parts = key.split('-').map(int.parse).toList();
-    return Jalali(parts[0], parts[1], parts[2]);
+    final raw = key.split('-');
+    if (raw.length != 3) return Jalali.now();
+    final y = int.tryParse(raw[0]);
+    final m = int.tryParse(raw[1]);
+    final d = int.tryParse(raw[2]);
+    if (y == null || m == null || d == null || m < 1 || m > 12 || d < 1 || d > 31) {
+      return Jalali.now();
+    }
+    try {
+      return Jalali(y, m, d);
+    } catch (_) {
+      return Jalali.now();
+    }
   }
 
   static String formatFull(Jalali date) {

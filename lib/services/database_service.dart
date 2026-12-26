@@ -598,7 +598,11 @@ class DatabaseService {
   }
 
   Future<void> importBackupJson(String rawJson) async {
-    final decoded = jsonDecode(rawJson) as Map<String, dynamic>;
+    final rawDecoded = jsonDecode(rawJson);
+    if (rawDecoded is! Map<String, dynamic> || rawDecoded['classes'] is! List || rawDecoded['sessions'] is! List) {
+      throw const FormatException('فایل پشتیبان نامعتبر است؛ داده‌های فعلی دست‌نخورده ماندند.');
+    }
+    final decoded = rawDecoded;
     final db = await database;
     final dir = await _postersDir;
 
@@ -660,7 +664,9 @@ class DatabaseService {
 
     for (final rawPoster in (decoded['posters'] as List? ?? [])) {
       final map = Map<String, dynamic>.from(rawPoster as Map);
-      final id = map['id'] as String;
+      final rawId = (map['id'] ?? '').toString();
+      final id = rawId.replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '');
+      if (id.isEmpty) continue;
       final b64 = map['base64Data'] as String?;
       String filePath = '';
       if (b64 != null && b64.isNotEmpty) {

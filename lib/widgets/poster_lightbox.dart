@@ -113,7 +113,9 @@ class _PosterLightboxState extends State<PosterLightbox> {
       'تایمر تمرین (${_modeName()})',
       _timerLabel(),
     );
+    _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
       setState(() {
         _elapsedSec++;
         if (_timerMode == WorkoutTimerMode.emom) {
@@ -448,6 +450,7 @@ class _PosterLightboxState extends State<PosterLightbox> {
                       _miniRestSec = 60;
                     });
                   } else {
+                    _miniRestTimer?.cancel();
                     setState(() {
                       _miniRestRunning = true;
                       _miniRestSec = 60;

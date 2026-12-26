@@ -10,34 +10,34 @@ class FlowlinePalette {
   const FlowlinePalette._();
 
   // ---- Deep Obsidian & Pure AMOLED Surfaces ----
-  static const Color obsidian = Color(0xFF07090F);
+  static const Color obsidian = Color(0xFF090C14);
   static const Color amoledBlack = Color(0xFF000000);
-  static const Color obsidianSurface = Color(0xFF0D111B);
-  static const Color sheetSurface = Color(0xEB0E121E);
+  static const Color obsidianSurface = Color(0xFF121826);
+  static const Color sheetSurface = Color(0xEC181F31);
   static const Color sheetSurfaceAmoled = Color(0xF5080A10);
 
   // Layered translucent glass (subtle, restrained)
-  static const Color glassFill = Color(0x0AFFFFFF);       // ~4% white
-  static const Color glassFillStrong = Color(0x0FFFFFFF); // ~6% white
+  static const Color glassFill = Color(0xC7121826);       // obsidian glass surface
+  static const Color glassFillStrong = Color(0xE0181F31); // elevated glass surface
   static const Color glassFillSubtle = Color(0x07FFFFFF); // ~2.7% white
-  static const Color borderHairline = Color(0x17FFFFFF);  // ~9% white
+  static const Color borderHairline = Color(0x14FFFFFF);  // 8% crisp hairline
   static const Color borderSoft = Color(0x10FFFFFF);      // ~6% white
 
   // ---- Refined Typography Colors ----
-  static const Color textPrimary = Color(0xFFF3F6FC);
+  static const Color textPrimary = Color(0xFFF1F5F9);
   static const Color textBody = Color(0xFFD6DCE8);
-  static const Color textSecondary = Color(0xFF98A2B8);
+  static const Color textSecondary = Color(0xFF94A3B8);
   static const Color textMuted = Color(0xFF6E788E);
 
   // ---- Accent Palette ----
-  static const Color indigo = Color(0xFF7C6EFF);
-  static const Color violet = Color(0xFFA28BFF);
+  static const Color indigo = Color(0xFF6366F1);
+  static const Color violet = Color(0xFFA855F7);
   static const Color cyanIce = Color(0xFF38BDF8);
   static const Color tealGlow = Color(0xFF2DD4BF);
-  static const Color amberGold = Color(0xFFF5A524);
+  static const Color amberGold = Color(0xFFF59E0B);
   static const Color goldBright = Color(0xFFFBBF24);
   static const Color emerald = Color(0xFF10B981);
-  static const Color rose = Color(0xFFF87185);
+  static const Color rose = Color(0xFFF43F5E);
 
   static const Color success = emerald;
   static const Color danger = rose;

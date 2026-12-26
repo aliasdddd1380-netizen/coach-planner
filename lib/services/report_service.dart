@@ -12,6 +12,17 @@ import '../utils/jalali_helpers.dart';
 class ReportService {
   ReportService._();
 
+  static String _esc(Object? value) {
+    return (value ?? '')
+        .toString()
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+  }
+
+
   static Future<File> generateMonthlyHtmlReport({
     required int year,
     required int month,
@@ -37,22 +48,22 @@ class ReportService {
       final status = s.completed ? 'انجام شد ✓' : 'در انتظار';
       return '''
         <tr>
-          <td>${JalaliHelpers.toFa(s.dateKey)}</td>
-          <td>${className(s.classId)}</td>
+          <td>${_esc(JalaliHelpers.toFa(s.dateKey))}</td>
+          <td>${_esc(className(s.classId))}</td>
           <td>$status</td>
           <td>${s.totalPostersCount > 0 ? '${JalaliHelpers.toFa(s.totalPostersCount)} پوستر' : '—'}</td>
-          <td>${s.postNote.isEmpty ? '—' : s.postNote}</td>
+          <td>${s.postNote.isEmpty ? '—' : _esc(s.postNote)}</td>
         </tr>
       ''';
     }).join('\n');
 
     final styleRows = styleBreakdown.entries
-        .map((e) => '<div class="pill">${e.key}: <strong>${JalaliHelpers.toFa(e.value)}</strong></div>')
+        .map((e) => '<div class="pill">${_esc(e.key)}: <strong>${_esc(JalaliHelpers.toFa(e.value))}</strong></div>')
         .join('\n');
 
     final prRows = prRecords
         .where((r) => r.dateKey.startsWith(prefix))
-        .map((r) => '<li><strong>${r.metric}</strong>: ${JalaliHelpers.toFa(r.value)} ${r.unit} (${JalaliHelpers.toFa(r.dateKey)})</li>')
+        .map((r) => '<li><strong>${_esc(r.metric)}</strong>: ${_esc(JalaliHelpers.toFa(r.value))} ${_esc(r.unit)} (${_esc(JalaliHelpers.toFa(r.dateKey))})</li>')
         .join('\n');
 
     final html = '''<!DOCTYPE html>

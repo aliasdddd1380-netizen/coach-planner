@@ -94,7 +94,7 @@ class CoachProvider extends ChangeNotifier {
   int get overdueTuitionCount {
     final todayKey = JalaliHelpers.toKey(Jalali.now());
     return tuitionRecords
-        .where((t) => !t.isPaid || (t.dueDateKey.isNotEmpty && t.dueDateKey.compareTo(todayKey) < 0))
+        .where((t) => !t.isPaid && (t.dueDateKey.isEmpty || t.dueDateKey.compareTo(todayKey) < 0))
         .length;
   }
 
@@ -930,8 +930,9 @@ class CoachProvider extends ChangeNotifier {
   }) async {
     for (final key in dateKeys) {
       await addSessionToDate(key, classId, rangeType: rangeType);
-      final target = sessions.firstWhere((s) => s.dateKey == key && s.classId == classId);
-      await attachPostersToGroup(sessionId: target.id, groupId: groupId, posterIds: posterIds);
+      final matches = sessions.where((s) => s.dateKey == key && s.classId == classId);
+      if (matches.isEmpty) continue;
+      await attachPostersToGroup(sessionId: matches.first.id, groupId: groupId, posterIds: posterIds);
     }
   }
 
@@ -1176,7 +1177,9 @@ class CoachProvider extends ChangeNotifier {
         for (final item in entry.value) {
           if (findClass(item.classId) == null) continue;
           await addSessionToDate(key, item.classId, rangeType: 'custom');
-          final target = sessions.firstWhere((s) => s.dateKey == key && s.classId == item.classId);
+          final matches = sessions.where((s) => s.dateKey == key && s.classId == item.classId);
+          if (matches.isEmpty) continue;
+          final target = matches.first;
           for (final gp in item.groupPosters.entries) {
             await attachPostersToGroup(sessionId: target.id, groupId: gp.key, posterIds: gp.value);
           }

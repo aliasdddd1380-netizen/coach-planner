@@ -22,7 +22,7 @@ class GlassCard extends StatelessWidget {
     this.borderRadius = FlowlinePalette.cardRadius,
     this.glowColor,
     this.strong = false,
-    this.blurSigma = 18,
+    this.blurSigma = 14,
   });
 
   @override
