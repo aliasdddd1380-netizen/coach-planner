@@ -485,6 +485,14 @@ class CoachProvider extends ChangeNotifier {
     return _db.writeTodayWidgetSnapshot(payload);
   }
 
+  Future<void> _safeExportWidgetSnapshot() async {
+    try {
+      await exportTodayWidgetSnapshot();
+    } catch (_) {
+      // Non-critical background snapshot; never block UI updates
+    }
+  }
+
   /// تشخیص تداخل زمانی کلاس‌ها (#5)
   List<String> findTimeConflicts({
     required CoachClass targetClass,
@@ -536,21 +544,21 @@ class CoachProvider extends ChangeNotifier {
     } else {
       classes.add(cls);
     }
-    await _db.upsertClass(cls);
-    await exportTodayWidgetSnapshot();
     notifyListeners();
+    await _db.upsertClass(cls);
+    await _safeExportWidgetSnapshot();
   }
 
   Future<void> deleteClass(String classId) async {
     final toCancel = sessions.where((s) => s.classId == classId).toList();
+    classes.removeWhere((c) => c.id == classId);
+    sessions.removeWhere((s) => s.classId == classId);
+    notifyListeners();
+    await _db.deleteClass(classId);
     for (final s in toCancel) {
       await _notif.cancelSessionReminder(s.id);
     }
-    classes.removeWhere((c) => c.id == classId);
-    sessions.removeWhere((s) => s.classId == classId);
-    await _db.deleteClass(classId);
-    await exportTodayWidgetSnapshot();
-    notifyListeners();
+    await _safeExportWidgetSnapshot();
   }
 
   Future<void> addGroupMember(String classId, String groupId, String memberName) async {
@@ -597,11 +605,11 @@ class CoachProvider extends ChangeNotifier {
       rangeType: rangeType,
     );
     sessions.add(session);
+    notifyListeners();
     await _db.upsertSession(session);
     final cls = findClass(classId);
     if (cls != null) await _notif.scheduleSessionReminder(session, cls);
-    await exportTodayWidgetSnapshot();
-    notifyListeners();
+    await _safeExportWidgetSnapshot();
     return true;
   }
 
@@ -635,15 +643,17 @@ class CoachProvider extends ChangeNotifier {
     final s = sessions[idx];
     final oldKey = s.dateKey;
     if (oldKey == newDateKey) return oldKey;
-    await _notif.cancelSessionReminder(s.id);
+    final hasConflict = sessions.any((x) => x.id != s.id && x.classId == s.classId && x.dateKey == newDateKey);
+    if (hasConflict) return null;
     s.dateKey = newDateKey;
+    notifyListeners();
+    await _notif.cancelSessionReminder(s.id);
     await _db.upsertSession(s);
     final cls = findClass(s.classId);
     if (cls != null && !s.completed) {
       await _notif.scheduleSessionReminder(s, cls);
     }
-    await exportTodayWidgetSnapshot();
-    notifyListeners();
+    await _safeExportWidgetSnapshot();
     return oldKey;
   }
 
@@ -657,8 +667,8 @@ class CoachProvider extends ChangeNotifier {
     } else {
       s.equipmentChecked.add(item);
     }
-    await _db.upsertSession(s);
     notifyListeners();
+    await _db.upsertSession(s);
   }
 
   Future<void> toggleSessionCompleted(String sessionId) async {
@@ -666,6 +676,7 @@ class CoachProvider extends ChangeNotifier {
     if (idx < 0) return;
     final s = sessions[idx];
     s.completed = !s.completed;
+    notifyListeners();
     await _db.upsertSession(s);
     if (s.completed) {
       await _notif.cancelSessionReminder(s.id);
@@ -673,8 +684,7 @@ class CoachProvider extends ChangeNotifier {
       final cls = findClass(s.classId);
       if (cls != null) await _notif.scheduleSessionReminder(s, cls);
     }
-    await exportTodayWidgetSnapshot();
-    notifyListeners();
+    await _safeExportWidgetSnapshot();
   }
 
   /// تیک «انجام شد» مجزا برای هر زیرگروه (#10)
@@ -686,13 +696,16 @@ class CoachProvider extends ChangeNotifier {
     s.groupCompleted[groupId] = next;
     if (allGroupIds.isNotEmpty && allGroupIds.every((gid) => s.groupCompleted[gid] == true)) {
       s.completed = true;
+      notifyListeners();
       await _notif.cancelSessionReminder(s.id);
     } else if (!next) {
       s.completed = false;
+      notifyListeners();
+    } else {
+      notifyListeners();
     }
     await _db.upsertSession(s);
-    await exportTodayWidgetSnapshot();
-    notifyListeners();
+    await _safeExportWidgetSnapshot();
   }
 
   Future<void> updateSessionPostNote(String sessionId, String note) async {
@@ -727,31 +740,43 @@ class CoachProvider extends ChangeNotifier {
     } else {
       list.add(memberName);
     }
-    await _db.upsertSession(s);
     notifyListeners();
+    await _db.upsertSession(s);
   }
 
   Future<ClassSession?> deleteSession(String sessionId) async {
     final idx = sessions.indexWhere((s) => s.id == sessionId);
     if (idx < 0) return null;
     final removed = sessions.removeAt(idx);
-    await _notif.cancelSessionReminder(sessionId);
-    await _db.deleteSession(sessionId);
-    await exportTodayWidgetSnapshot();
+    // Notify immediately so the workout day disappears instantaneously without switching tabs
     notifyListeners();
+    try {
+      await _db.deleteSession(sessionId);
+    } catch (_) {
+      // Roll back only if SQLite deletion genuinely fails
+      if (!sessions.any((s) => s.id == removed.id)) {
+        sessions.insert(idx.clamp(0, sessions.length), removed);
+        notifyListeners();
+      }
+      rethrow;
+    }
+    await _notif.cancelSessionReminder(sessionId);
+    await _safeExportWidgetSnapshot();
     return removed;
   }
 
-  /// #39 Undo restore deleted session
+  /// #39 Undo restore deleted session (duplicate-safe + instant UI)
   Future<void> restoreSessionObject(ClassSession session) async {
-    sessions.add(session);
+    if (!sessions.any((s) => s.id == session.id)) {
+      sessions.add(session);
+      notifyListeners();
+    }
     await _db.upsertSession(session);
     final cls = findClass(session.classId);
     if (cls != null && !session.completed) {
       await _notif.scheduleSessionReminder(session, cls);
     }
-    await exportTodayWidgetSnapshot();
-    notifyListeners();
+    await _safeExportWidgetSnapshot();
   }
 
   // ---- Poster DB, #35 Archive & Group Attachment ----
@@ -833,26 +858,56 @@ class CoachProvider extends ChangeNotifier {
   }
 
   /// Deletes poster record while keeping image file intact briefly for Undo (#39)
-  Future<void> deletePoster(WorkoutPoster poster) async {
+  Future<List<({String sessionId, String groupId})>> deletePoster(WorkoutPoster poster) async {
+    final detached = <({String sessionId, String groupId})>[];
+    final changedSessions = <ClassSession>[];
     posters.removeWhere((p) => p.id == poster.id);
     for (final s in sessions) {
       bool changed = false;
       s.groupPosters.forEach((gid, list) {
         final before = list.length;
         list.removeWhere((id) => id == poster.id);
-        if (list.length != before) changed = true;
+        if (list.length != before) {
+          changed = true;
+          detached.add((sessionId: s.id, groupId: gid));
+        }
       });
-      if (changed) await _db.upsertSession(s);
+      if (changed) changedSessions.add(s);
+    }
+    notifyListeners();
+    for (final s in changedSessions) {
+      await _db.upsertSession(s);
     }
     await _db.deletePoster(poster, deleteFile: false);
-    notifyListeners();
+    await _safeExportWidgetSnapshot();
+    return detached;
   }
 
-  /// #39 Undo restore deleted poster
-  Future<void> restorePosterObject(WorkoutPoster poster) async {
-    posters.insert(0, poster);
-    await _db.upsertPoster(poster);
+  /// #39 Undo restore deleted poster (duplicate-safe + restores session attachments)
+  Future<void> restorePosterObject(
+    WorkoutPoster poster, {
+    List<({String sessionId, String groupId})> attachments = const [],
+  }) async {
+    if (!posters.any((p) => p.id == poster.id)) {
+      posters.insert(0, poster);
+    }
+    final changedSessions = <ClassSession>[];
+    for (final att in attachments) {
+      final idx = sessions.indexWhere((s) => s.id == att.sessionId);
+      if (idx < 0) continue;
+      final s = sessions[idx];
+      final list = s.groupPosters.putIfAbsent(att.groupId, () => []);
+      if (!list.contains(poster.id)) {
+        list.add(poster.id);
+        if (!changedSessions.contains(s)) changedSessions.add(s);
+      }
+    }
     notifyListeners();
+    await _db.upsertPoster(poster);
+    for (final s in changedSessions) {
+      await _db.upsertSession(s);
+    }
+    await _safeExportWidgetSnapshot();
   }
 
   Future<void> _bumpPosterUsage(String posterId, String dateKey) async {
@@ -876,29 +931,53 @@ class CoachProvider extends ChangeNotifier {
     if (idx < 0) return;
     final s = sessions[idx];
     final list = s.groupPosters.putIfAbsent(groupId, () => []);
+    final addedIds = <String>[];
     for (final pid in posterIds) {
       if (!list.contains(pid)) {
         list.add(pid);
-        await _bumpPosterUsage(pid, s.dateKey);
+        addedIds.add(pid);
       }
     }
-    await _db.upsertSession(s);
-    await logProgramChange(dateKey: s.dateKey, classId: s.classId, groupName: groupId, summary: 'اتصال ${JalaliHelpers.toFa(posterIds.length)} پوستر جدید');
-    await exportTodayWidgetSnapshot();
+    if (addedIds.isEmpty) return;
     notifyListeners();
+    for (final pid in addedIds) {
+      await _bumpPosterUsage(pid, s.dateKey);
+    }
+    await _db.upsertSession(s);
+    await logProgramChange(
+      dateKey: s.dateKey,
+      classId: s.classId,
+      groupName: groupId,
+      summary: 'اتصال ${JalaliHelpers.toFa(addedIds.length)} پوستر جدید',
+    );
+    await _safeExportWidgetSnapshot();
   }
 
-  Future<void> removePosterFromGroup({
+  Future<bool> removePosterFromGroup({
     required String sessionId,
     required String groupId,
     required String posterId,
   }) async {
     final idx = sessions.indexWhere((s) => s.id == sessionId);
-    if (idx < 0) return;
+    if (idx < 0) return false;
     final s = sessions[idx];
-    s.groupPosters[groupId]?.remove(posterId);
-    await _db.upsertSession(s);
+    final list = s.groupPosters[groupId];
+    if (list == null) return false;
+    final removed = list.remove(posterId);
+    if (!removed) return false;
+    if (list.isEmpty) {
+      s.groupPosters.remove(groupId);
+    }
     notifyListeners();
+    await _db.upsertSession(s);
+    await logProgramChange(
+      dateKey: s.dateKey,
+      classId: s.classId,
+      groupName: groupId,
+      summary: 'حذف یک پوستر از برنامه گروه',
+    );
+    await _safeExportWidgetSnapshot();
+    return true;
   }
 
   /// کپی از جلسه قبلی برای همان کلاس و گروه (#4)

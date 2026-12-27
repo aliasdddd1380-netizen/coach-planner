@@ -1,7 +1,7 @@
 name: coach_planner_flutter
 description: اپلیکیشن نیتیو فلاتر مدیریت کلاس‌ها، تقویم شمسی و دیتابیس پوسترهای تمرینی مربی علی اسدی با طراحی گلس‌مورفیک Flowline.
 publish_to: 'none'
-version: 3.1.0+2
+version: 3.2.0+3
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

@@ -356,6 +356,7 @@ class CalendarScreen extends StatelessWidget {
                     final cls = provider.findClass(occ.classId);
                     if (cls == null) return const SizedBox.shrink();
                     return Padding(
+                      key: ValueKey(occ.id),
                       padding: const EdgeInsets.only(bottom: FlowlinePalette.cardGap),
                       child: _SessionCard(session: occ, coachClass: cls, accent: FlowlinePalette.colorForKey(cls.glowColorKey)),
                     );
@@ -662,7 +663,13 @@ class _SessionCard extends StatelessWidget {
         if (picked != null) {
           final newKey = JalaliHelpers.toKey(picked);
           final oldKey = await provider.rescheduleSession(session.id, newKey);
-          if (oldKey != null && oldKey != newKey && context.mounted) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          if (oldKey == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('این کلاس قبلاً در تاریخ مقصد ثبت شده است.')),
+            );
+          } else if (oldKey != newKey) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('جلسه به ${JalaliHelpers.formatFull(picked)} منتقل شد.'),
@@ -725,6 +732,7 @@ class _SessionCard extends StatelessWidget {
       case 'delete':
         final removed = await provider.deleteSession(session.id);
         if (removed != null && context.mounted) {
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
           // #39 Undo action snackbar
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -749,9 +757,8 @@ class _SessionCard extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (ctx) => Consumer<CoachProvider>(
         builder: (context, prov, _) {
-          final current = prov.sessions.where((s) => s.id == session.id).isNotEmpty
-              ? prov.sessions.firstWhere((s) => s.id == session.id)
-              : session;
+          final matches = prov.sessions.where((s) => s.id == session.id);
+          final current = matches.isNotEmpty ? matches.first : session;
           return Container(
             height: MediaQuery.of(context).size.height * 0.68,
             decoration: BoxDecoration(
@@ -905,7 +912,7 @@ class _GroupSection extends StatelessWidget {
           if (posters.isNotEmpty) ...[
             const SizedBox(height: 10),
             SizedBox(
-              height: 68,
+              height: 78,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: posters.length,
@@ -913,29 +920,109 @@ class _GroupSection extends StatelessWidget {
                 itemBuilder: (_, idx) {
                   final p = posters[idx];
                   final f = File(p.filePath);
-                  return GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PosterLightbox(
-                          posters: posters,
-                          initialIndex: idx,
-                          disciplineName: provider.disciplineName,
-                          injuryNote: group.injuryNote,
+                  Future<void> detachThisPoster() async {
+                    final ok = await provider.removePosterFromGroup(
+                      sessionId: session.id,
+                      groupId: group.id,
+                      posterId: p.id,
+                    );
+                    if (ok && context.mounted) {
+                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('«${p.title}» از برنامه این روز حذف شد.'),
+                          action: SnackBarAction(
+                            label: 'بازگشت',
+                            textColor: FlowlinePalette.cyanIce,
+                            onPressed: () => provider.attachPostersToGroup(
+                              sessionId: session.id,
+                              groupId: group.id,
+                              posterIds: [p.id],
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(11),
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: f.existsSync()
-                            ? Image.file(f, fit: BoxFit.cover)
-                            : Container(
-                                color: FlowlinePalette.glassFillStrong,
-                                child: const Icon(Icons.image_not_supported_outlined, size: 18),
+                      );
+                    }
+                  }
+
+                  return SizedBox(
+                    width: 76,
+                    height: 76,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          top: 6,
+                          left: 6,
+                          child: GestureDetector(
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PosterLightbox(
+                                  posters: posters,
+                                  initialIndex: idx,
+                                  disciplineName: provider.disciplineName,
+                                  injuryNote: group.injuryNote,
+                                  onRemoveFromSession: (target) async {
+                                    await provider.removePosterFromGroup(
+                                      sessionId: session.id,
+                                      groupId: group.id,
+                                      posterId: target.id,
+                                    );
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text('«${target.title}» از برنامه این روز حذف شد.'),
+                                          action: SnackBarAction(
+                                            label: 'بازگشت',
+                                            textColor: FlowlinePalette.cyanIce,
+                                            onPressed: () => provider.attachPostersToGroup(
+                                              sessionId: session.id,
+                                              groupId: group.id,
+                                              posterIds: [target.id],
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                ),
                               ),
-                      ),
+                            ),
+                            onLongPress: detachThisPoster,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(11),
+                              child: f.existsSync()
+                                  ? Image.file(f, fit: BoxFit.cover)
+                                  : Container(
+                                      color: FlowlinePalette.glassFillStrong,
+                                      child: const Icon(Icons.image_not_supported_outlined, size: 18),
+                                    ),
+                            ),
+                          ),
+                        ),
+                        // Crisp 1-tap remove badge to detach a wrongly uploaded poster from this session
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          child: Tooltip(
+                            message: 'حذف پوستر از این روز',
+                            child: GestureDetector(
+                              onTap: detachThisPoster,
+                              child: Container(
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  color: FlowlinePalette.danger,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: FlowlinePalette.obsidian, width: 1.5),
+                                ),
+                                child: const Icon(Icons.close_rounded, size: 13, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   );
                 },
@@ -1010,9 +1097,8 @@ class _GroupSection extends StatelessWidget {
           backgroundColor: Colors.transparent,
           builder: (_) => Consumer<CoachProvider>(
             builder: (context, prov, _) {
-              final cur = prov.sessions.where((s) => s.id == session.id).isNotEmpty
-                  ? prov.sessions.firstWhere((s) => s.id == session.id)
-                  : session;
+              final matches = prov.sessions.where((s) => s.id == session.id);
+              final cur = matches.isNotEmpty ? matches.first : session;
               final present = cur.groupAttendance[group.id] ?? [];
               return Container(
                 decoration: BoxDecoration(

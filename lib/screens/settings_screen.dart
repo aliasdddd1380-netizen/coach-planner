@@ -69,7 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   border: Border.all(color: accent.withValues(alpha: 0.35), width: 0.8),
                 ),
                 child: Text(
-                  'نسخه ۳.۱',
+                  'نسخه ۳.۲',
                   style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: accent),
                 ),
               ),
@@ -707,7 +707,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _shareLatestBackup(BuildContext context, CoachProvider provider) async {
     try {
       final file = await provider.exportBackup();
-      await Share.shareXFiles([XFile(file.path)], text: 'بکاپ تاریخ‌دار گروفیت کوچ پلنر (v3.1)');
+      await Share.shareXFiles([XFile(file.path)], text: 'بکاپ تاریخ‌دار گروفیت کوچ پلنر (v3.2)');
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

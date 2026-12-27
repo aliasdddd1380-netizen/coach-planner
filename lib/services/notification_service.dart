@@ -17,22 +17,26 @@ class NotificationService {
 
   Future<void> init() async {
     if (_initialized) return;
-    tz.initializeTimeZones();
     try {
-      tz.setLocalLocation(tz.getLocation('Asia/Tehran'));
-    } catch (_) {
-      tz.setLocalLocation(tz.UTC);
-    }
+      tz.initializeTimeZones();
+      try {
+        tz.setLocalLocation(tz.getLocation('Asia/Tehran'));
+      } catch (_) {
+        tz.setLocalLocation(tz.UTC);
+      }
 
-    const android = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const ios = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-    );
-    const settings = InitializationSettings(android: android, iOS: ios);
-    await _plugin.initialize(settings);
-    _initialized = true;
+      const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const ios = DarwinInitializationSettings(
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
+      );
+      const settings = InitializationSettings(android: android, iOS: ios);
+      await _plugin.initialize(settings);
+      _initialized = true;
+    } catch (_) {
+      // Never block app CRUD actions if notification plugin fails to initialize
+    }
   }
 
   Future<bool> requestPermission() async {
@@ -78,20 +82,28 @@ class NotificationService {
       iOS: DarwinNotificationDetails(),
     );
 
-    await _plugin.zonedSchedule(
-      id,
-      'یادآور کلاس: ${cls.name}',
-      '${JalaliHelpers.toFa(cls.leadMinutes)} دقیقه تا شروع${cls.reminderNote.isNotEmpty ? ' • ${cls.reminderNote}' : ''}',
-      tzDate,
-      details,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-    );
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        'یادآور کلاس: ${cls.name}',
+        '${JalaliHelpers.toFa(cls.leadMinutes)} دقیقه تا شروع${cls.reminderNote.isNotEmpty ? ' • ${cls.reminderNote}' : ''}',
+        tzDate,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {
+      // Ignore alarm scheduling failures so UI updates remain instant
+    }
   }
 
   Future<void> cancelSessionReminder(String sessionId) async {
-    await init();
-    await _plugin.cancel(sessionId.hashCode & 0x7fffffff);
+    try {
+      await init();
+      await _plugin.cancel(sessionId.hashCode & 0x7fffffff);
+    } catch (_) {
+      // Ignore cancellation failures so deletions always complete immediately
+    }
   }
 
   /// #37 اعلان پایدار وضعیت تایمر تمرین هنگام فعال‌بودن تایمر

@@ -18,6 +18,7 @@ class PosterLightbox extends StatefulWidget {
   final int initialIndex;
   final String Function(String disciplineId) disciplineName;
   final String injuryNote; // #30 optional mobility/injury limitation banner
+  final Future<void> Function(WorkoutPoster poster)? onRemoveFromSession;
 
   const PosterLightbox({
     super.key,
@@ -25,6 +26,7 @@ class PosterLightbox extends StatefulWidget {
     required this.initialIndex,
     required this.disciplineName,
     this.injuryNote = '',
+    this.onRemoveFromSession,
   });
 
   @override
@@ -33,6 +35,7 @@ class PosterLightbox extends StatefulWidget {
 
 class _PosterLightboxState extends State<PosterLightbox> {
   late final PageController _pageController;
+  late List<WorkoutPoster> _posters;
   late int _currentIndex;
 
   bool _wakeLock = true;
@@ -49,8 +52,9 @@ class _PosterLightboxState extends State<PosterLightbox> {
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
-    _pageController = PageController(initialPage: widget.initialIndex);
+    _posters = List<WorkoutPoster>.from(widget.posters);
+    _currentIndex = _posters.isEmpty ? 0 : widget.initialIndex.clamp(0, _posters.length - 1);
+    _pageController = PageController(initialPage: _currentIndex);
     WakeLockHelper.setEnabled(true);
   }
 
@@ -189,9 +193,48 @@ class _PosterLightboxState extends State<PosterLightbox> {
     }
   }
 
+  Future<void> _confirmAndRemoveCurrent() async {
+    final cb = widget.onRemoveFromSession;
+    if (cb == null || _posters.isEmpty) return;
+    final target = _posters[_currentIndex];
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف پوستر از این جلسه'),
+        content: Text('آیا «${target.title}» فقط از برنامه همین روز حذف شود؟ (پوستر در دیتابیس باقی می‌ماند)'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: FlowlinePalette.danger, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف از جلسه'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await cb(target);
+    if (!mounted) return;
+    setState(() {
+      _posters.removeAt(_currentIndex);
+      if (_currentIndex >= _posters.length && _posters.isNotEmpty) {
+        _currentIndex = _posters.length - 1;
+      }
+    });
+    if (_posters.isEmpty) {
+      Navigator.of(context).pop();
+    } else if (_pageController.hasClients) {
+      _pageController.jumpToPage(_currentIndex);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final active = widget.posters[_currentIndex];
+    if (_posters.isEmpty) {
+      return const Scaffold(backgroundColor: Color(0xFA03040A));
+    }
+    final safeIdx = _currentIndex.clamp(0, _posters.length - 1);
+    final active = _posters[safeIdx];
     final metaParts = [
       widget.disciplineName(active.disciplineId),
       if (active.substyle.isNotEmpty) active.substyle,
@@ -205,10 +248,10 @@ class _PosterLightboxState extends State<PosterLightbox> {
           children: [
             PageView.builder(
               controller: _pageController,
-              itemCount: widget.posters.length,
+              itemCount: _posters.length,
               onPageChanged: (i) => setState(() => _currentIndex = i),
               itemBuilder: (context, index) {
-                final poster = widget.posters[index];
+                final poster = _posters[index];
                 final file = File(poster.filePath);
                 return InteractiveViewer(
                   minScale: 0.9,
@@ -239,7 +282,7 @@ class _PosterLightboxState extends State<PosterLightbox> {
                           border: Border.all(color: FlowlinePalette.borderHairline, width: 0.8),
                         ),
                         child: Text(
-                          '${JalaliHelpers.toFa(_currentIndex + 1)} / ${JalaliHelpers.toFa(widget.posters.length)}',
+                          '${JalaliHelpers.toFa(safeIdx + 1)} / ${JalaliHelpers.toFa(_posters.length)}',
                           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: Colors.white),
                         ),
                       ),
@@ -285,6 +328,17 @@ class _PosterLightboxState extends State<PosterLightbox> {
                           size: 19,
                         ),
                       ),
+                      if (widget.onRemoveFromSession != null) ...[
+                        const SizedBox(width: 8),
+                        IconButton.filled(
+                          onPressed: _confirmAndRemoveCurrent,
+                          tooltip: 'حذف این پوستر از جلسه',
+                          style: IconButton.styleFrom(
+                            backgroundColor: FlowlinePalette.danger.withValues(alpha: 0.28),
+                          ),
+                          icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFFD6DC), size: 19),
+                        ),
+                      ],
                       const SizedBox(width: 8),
                       IconButton.filled(
                         onPressed: () => Navigator.of(context).pop(),

@@ -282,16 +282,17 @@ class DatabaseScreen extends StatelessWidget {
                                 } else if (v == 'archive') {
                                   await provider.archivePoster(p.id, !p.isArchived);
                                 } else if (v == 'delete') {
-                                  await provider.deletePoster(p);
+                                  final detached = await provider.deletePoster(p);
                                   if (context.mounted) {
-                                    // #39 Undo SnackBar on poster delete
+                                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                    // #39 Undo SnackBar on poster delete (restores session attachments too)
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text('«${p.title}» حذف شد.'),
                                         action: SnackBarAction(
                                           label: 'بازگشت',
                                           textColor: FlowlinePalette.cyanIce,
-                                          onPressed: () => provider.restorePosterObject(p),
+                                          onPressed: () => provider.restorePosterObject(p, attachments: detached),
                                         ),
                                       ),
                                     );

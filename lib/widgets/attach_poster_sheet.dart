@@ -148,7 +148,9 @@ Future<void> showPosterMetadataDialog(
                         .toList(),
                     onChanged: (v) {
                       if (v == null) return;
-                      final nd = provider.disciplines.firstWhere((d) => d.id == v);
+                      final ndMatches = provider.disciplines.where((d) => d.id == v);
+                      if (ndMatches.isEmpty) return;
+                      final nd = ndMatches.first;
                       setState(() {
                         selectedDiscId = v;
                         selectedSub = nd.substyles.isNotEmpty ? nd.substyles.first : '';

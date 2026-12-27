@@ -124,7 +124,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                       ),
                                     ),
                                     child: Text(
-                                      'v3.1',
+                                      'v3.2',
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,

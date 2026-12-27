@@ -137,7 +137,26 @@ class _ClassesScreenState extends State<ClassesScreen> {
                           ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
-                            onPressed: () => provider.deleteClass(c.id),
+                            onPressed: () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('حذف کلاس'),
+                                  content: Text('آیا «${c.name}» و تمام جلسات برنامه‌ریزی‌شده آن حذف شوند؟'),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(backgroundColor: FlowlinePalette.danger, foregroundColor: Colors.white),
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: const Text('حذف'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (ok == true) {
+                                await provider.deleteClass(c.id);
+                              }
+                            },
                             icon: const Icon(Icons.delete_outline_rounded, size: 18, color: FlowlinePalette.danger),
                           ),
                         ],
