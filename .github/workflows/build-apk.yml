@@ -140,7 +140,7 @@ jobs:
                       insert += f'    <uses-permission android:name="{p}"/>\n'
               if insert:
                   m = m.replace('<application', insert + '    <application', 1)
-              m_new = re.sub(r'android:label="[^"]*"', 'android:label="گروفیت کوچ پلنر"', m, count=1)
+              m_new = re.sub(r'android:label="[^"]*"', 'android:label="GrowFit Coach"', m, count=1)
               if m_new != m:
                   m = m_new
                   insert = insert or ' '

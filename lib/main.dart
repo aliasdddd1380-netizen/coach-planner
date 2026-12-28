@@ -32,7 +32,7 @@ class AliAsadiCoachApp extends StatelessWidget {
       child: Consumer<CoachProvider>(
         builder: (context, provider, _) {
           return MaterialApp(
-            title: 'گروفیت کوچ پلنر',
+            title: 'GrowFit Coach',
             debugShowCheckedModeBanner: false,
             locale: const Locale('fa', 'IR'),
             supportedLocales: const [Locale('fa', 'IR'), Locale('en', 'US')],
